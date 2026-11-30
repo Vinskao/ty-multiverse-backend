@@ -85,9 +85,16 @@ spec:
                   values:
                   - jenkins
               topologyKey: "kubernetes.io/hostname"
+      volumes:
+      - name: tmp
+        emptyDir: {}
       containers:
       - name: ty-multiverse-backend
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
         securityContext:
+          readOnlyRootFilesystem: true
           allowPrivilegeEscalation: false
           capabilities:
             drop: ["ALL"]
