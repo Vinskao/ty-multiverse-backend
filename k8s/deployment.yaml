@@ -63,6 +63,14 @@ spec:
       labels:
         app.kubernetes.io/name: ty-multiverse-backend
     spec:
+      # Pod 最小權限：不呼叫 Kubernetes API，故不掛 SA token；非 root（2026-11-30 已在叢集驗證）
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       imagePullSecrets:
       - name: dockerhub-credentials
       affinity:
@@ -79,6 +87,10 @@ spec:
               topologyKey: "kubernetes.io/hostname"
       containers:
       - name: ty-multiverse-backend
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
         image: papakao/ty-multiverse-backend:latest
         imagePullPolicy: Always
         ports:
