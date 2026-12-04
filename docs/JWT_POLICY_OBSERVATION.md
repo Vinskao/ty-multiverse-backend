@@ -1,0 +1,16 @@
+# JWT 授權規則觀察模式
+
+```mermaid
+flowchart LR
+    A[Bearer token] --> B[既有 JWT decoder]
+    B -->|驗證通過| C[記錄候選規則差異]
+    C --> D[原 JWT 交給既有授權]
+    B -->|驗證失敗| E[既有錯誤回應]
+```
+
+## 開發方法
+
+1. 測試使用合成 JWT，驗證不符合候選規則時記錄固定原因碼並回傳原 JWT。執行 `mvn -Dtest=JwtPolicyObservationTest test`。
+2. 預設關閉。在測試環境設定 `JWT_POLICY_OBSERVE=true` 與 `JWT_POLICY_EXPECTED_AUDIENCE`，後者填入已核對的服務 audience。缺少 audience 時維持關閉。issuer 沿用同一個 Keycloak base URL 及 realm。候選規則假設 audience 同時是受信任的應用 client ID，並接受既有 realm 管理角色。
+3. 比對開關前後的 HTTP 狀態，驗證一般登入、受保護讀取和管理操作。`jwt_policy_observation` 事件只包含固定原因碼，統計層級是服務。事件表示既有 JWT decoder 接受過該 token，API 最終授權結果仍由既有規則決定。
+4. 先核對各服務的合法 token 與測試環境結果，再開啟正式的觀察設定。設回 `JWT_POLICY_OBSERVE=false` 並重新部署即可停止記錄。強制執行需要獨立變更。

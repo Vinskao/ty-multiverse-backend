@@ -8,6 +8,8 @@
 - ✅ **必须放在 `/docs`**：所有其他 `.md` 文件（如 `SECURITY_TOGGLE.md`、`SECURITY_CONFIG.md` 等）
 - 📂 **文档目录结构**：`/docs/` 目录下可以创建子目录来组织相关文档
 
+JWT 觀察模式的設定與驗收見 [JWT 授權規則觀察模式](docs/JWT_POLICY_OBSERVATION.md)。
+
 ## Project Overview
 
 TY Multiverse Backend is a comprehensive Spring Boot application that serves as the core backend service for the TY Multiverse system. It provides REST API endpoints, gRPC services, and manages data persistence for people, weapons, galleries, and other domain entities.
