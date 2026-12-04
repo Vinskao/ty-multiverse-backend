@@ -51,6 +51,12 @@ class JwtPolicyObservationTest {
         assertThat(JwtPolicyObservation.route(null, null)).isEqualTo("unknown");
     }
 
+    @Test
+    void aTokenIssuedToTheExpectedClientPassesEvenWhenItsAudienceListsAnotherService() {
+        observer.observe(token("https://issuer.example/realm", "account", "site-api", "site-api"), "GET /x");
+        assertThat(events).isEmpty();
+    }
+
     private Jwt token(String issuer, String audience, String roleClient, String azp) {
         return Jwt.withTokenValue("synthetic-token")
                 .header("alg", "RS256")

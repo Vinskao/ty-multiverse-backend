@@ -30,8 +30,10 @@ record JwtPolicyObservation(String issuer, String audience, Consumer<Event> sink
             sink.accept(new Event("issuer_mismatch", azp, route));
         }
         Object audiences = claims.get("aud");
+        // Same rule as Maya: the audience lists the client, or the token was issued to that client (azp).
         if (!audience.equals(audiences)
-                && !(audiences instanceof Collection<?> values && values.contains(audience))) {
+                && !(audiences instanceof Collection<?> values && values.contains(audience))
+                && !audience.equals(claims.get("azp"))) {
             sink.accept(new Event("audience_mismatch", azp, route));
         }
         if (claims.get("resource_access") instanceof Map<?, ?> clients
