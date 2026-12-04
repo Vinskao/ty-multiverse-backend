@@ -263,9 +263,18 @@ public class SecurityConfig {
             return decoder;
         }
         var logger = org.slf4j.LoggerFactory.getLogger(JwtPolicyObservation.class);
-        var observer = new JwtPolicyObservation(keycloakAuthServerUrl + "/realms/" + keycloakRealm,
-                observedJwtAudience, reason -> logger.info("jwt_policy_observation reason={}", reason));
-        return token -> observer.observe(decoder.decode(token));
+        var observer = new JwtPolicyObservation(keycloakAuthServerUrl + "/realms/" + keycloakRealm, observedJwtAudience,
+                event -> logger.info("jwt_policy_observation reason={} azp={} route={}", event.reason(), event.azp(), event.route()));
+        return token -> observer.observe(decoder.decode(token), currentRoute());
+    }
+
+    /** The request being authenticated, as "GET /path" without query or identifiers; "unknown" outside a request. */
+    private static String currentRoute() {
+        if (org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()
+                instanceof org.springframework.web.context.request.ServletRequestAttributes attributes) {
+            return JwtPolicyObservation.route(attributes.getRequest().getMethod(), attributes.getRequest().getRequestURI());
+        }
+        return "unknown";
     }
 
     /**
