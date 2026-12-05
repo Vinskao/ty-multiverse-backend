@@ -192,6 +192,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/people/insert-multiple").hasRole("manage-users") // People 批量创建
                 .requestMatchers(HttpMethod.POST, "/people/update").hasRole("manage-users") // People 更新
                 .requestMatchers(HttpMethod.POST, "/people/delete").hasRole("manage-users") // People 删除
+                .requestMatchers(HttpMethod.POST, "/people/relationships/scores/increment").hasRole("manage-users")
                 .requestMatchers(HttpMethod.PUT, "/people/**").hasRole("manage-users") // People PUT 更新
                 .requestMatchers(HttpMethod.DELETE, "/people/**").hasRole("manage-users") // People DELETE 删除
 

@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import tw.com.tymbackend.module.people.domain.dto.RelationshipScores;
 import tw.com.tymbackend.module.people.domain.dto.RelationshipView;
 import tw.com.tymbackend.module.people.domain.vo.People;
 import tw.com.tymbackend.module.people.domain.vo.PeopleRelationship;
@@ -48,7 +50,7 @@ class RelationshipResolverTest {
         People self = person("Wavo", 1, 1, "Lily Palais");
         List<People> all = List.of(self, person("Chiaki", 2, 2, "Lily Palais"), person("Sayuri", 3, 3, null));
 
-        List<RelationshipView> views = RelationshipResolver.resolve(self, all, List.of());
+        List<RelationshipView> views = RelationshipResolver.resolve(self, all, List.of(), Map.of());
 
         assertEquals(2, views.size());
         assertFalse(views.stream().anyMatch(v -> v.name().equals("Wavo")));
@@ -61,13 +63,15 @@ class RelationshipResolverTest {
         PeopleRelationship manual = stored("Chiaki", "Sayuri", "rival", "嘴上不饒人，其實最在意", 10, 20, 30);
 
         RelationshipView view = find(
-                RelationshipResolver.resolve(self, List.of(self, other), List.of(manual)), "Sayuri");
+                RelationshipResolver.resolve(self, List.of(self, other), List.of(manual),
+                        Map.of("Sayuri", new RelationshipScores(20, 10, 30, 5))), "Sayuri");
 
         assertEquals("rival", view.kind());
         assertEquals("嘴上不饒人，其實最在意", view.label());
         assertEquals(10, view.lust());
         assertEquals(20, view.love());
         assertEquals(30, view.friendship());
+        assertEquals(5, view.hatred());
         assertEquals("manual", view.source());
     }
 
@@ -78,10 +82,11 @@ class RelationshipResolverTest {
         PeopleRelationship reverse = stored("Chiaki", "Sayuri", "friend", "最好的朋友", 0, 0, 80);
 
         RelationshipView view = find(
-                RelationshipResolver.resolve(self, List.of(self, other), List.of(reverse)), "Chiaki");
+                RelationshipResolver.resolve(self, List.of(self, other), List.of(reverse), Map.of()), "Chiaki");
 
         assertEquals("friend", view.kind());
         assertEquals("manual-reverse", view.source());
+        assertEquals(0, view.friendship());
     }
 
     @Test
@@ -92,7 +97,7 @@ class RelationshipResolverTest {
                 stored("Chiaki", "Sayuri", "friend", "她眼中的朋友", 0, 0, 80),
                 stored("Sayuri", "Chiaki", "rival", "我眼中的對手", 0, 0, 0));
 
-        RelationshipView view = find(RelationshipResolver.resolve(self, List.of(self, other), both), "Chiaki");
+        RelationshipView view = find(RelationshipResolver.resolve(self, List.of(self, other), both, Map.of()), "Chiaki");
 
         assertEquals("rival", view.kind());
         assertEquals("manual", view.source());
@@ -103,7 +108,7 @@ class RelationshipResolverTest {
         People self = person("Wavo", 1, 7, null);
         People other = person("Xica", 9, 7, null);
 
-        RelationshipView view = find(RelationshipResolver.resolve(self, List.of(self, other), List.of()), "Xica");
+        RelationshipView view = find(RelationshipResolver.resolve(self, List.of(self, other), List.of(), Map.of()), "Xica");
 
         assertEquals("same-dept", view.kind());
         assertEquals("derived", view.source());
@@ -115,7 +120,7 @@ class RelationshipResolverTest {
         People self = person("Wavo", 1, 1, null);
         People other = person("Xica", 1, 2, null);
 
-        RelationshipView view = find(RelationshipResolver.resolve(self, List.of(self, other), List.of()), "Xica");
+        RelationshipView view = find(RelationshipResolver.resolve(self, List.of(self, other), List.of(), Map.of()), "Xica");
 
         assertEquals("same-army", view.kind());
     }
@@ -125,7 +130,7 @@ class RelationshipResolverTest {
         People self = person("Wavo", 1, 1, "Lily Palais");
         People other = person("Xica", 2, 2, "Lily Palais");
 
-        RelationshipView view = find(RelationshipResolver.resolve(self, List.of(self, other), List.of()), "Xica");
+        RelationshipView view = find(RelationshipResolver.resolve(self, List.of(self, other), List.of(), Map.of()), "Xica");
 
         assertEquals("same-faction", view.kind());
     }
@@ -135,7 +140,7 @@ class RelationshipResolverTest {
         People self = person("Wavo", null, null, null);
         People other = person("Xica", null, null, null);
 
-        RelationshipView view = find(RelationshipResolver.resolve(self, List.of(self, other), List.of()), "Xica");
+        RelationshipView view = find(RelationshipResolver.resolve(self, List.of(self, other), List.of(), Map.of()), "Xica");
 
         assertEquals("none", view.kind());
     }
@@ -145,13 +150,13 @@ class RelationshipResolverTest {
         People self = person("Wavo", null, null, " ");
         People other = person("Xica", null, null, " ");
 
-        RelationshipView view = find(RelationshipResolver.resolve(self, List.of(self, other), List.of()), "Xica");
+        RelationshipView view = find(RelationshipResolver.resolve(self, List.of(self, other), List.of(), Map.of()), "Xica");
 
         assertEquals("none", view.kind());
     }
 
     @Test
-    void resolve_Should_SortManualFirstThenStrongestDerivedThenStrangers() {
+    void resolve_Should_SortByScoresThenByRelationshipTier() {
         People self = person("Wavo", 1, 1, "Lily Palais");
         People stranger = person("Stranger", 8, 8, "Other");
         People faction = person("Faction", 2, 2, "Lily Palais");
@@ -161,10 +166,11 @@ class RelationshipResolverTest {
         PeopleRelationship m = stored("Wavo", "Manual", "lover", "戀人", 0, 90, 0);
 
         List<String> order = RelationshipResolver
-                .resolve(self, List.of(self, stranger, faction, army, dept, manual), List.of(m)).stream()
+                .resolve(self, List.of(self, stranger, faction, army, dept, manual), List.of(m),
+                        Map.of("Stranger", new RelationshipScores(0, 0, 0, 95))).stream()
                 .map(RelationshipView::name).toList();
 
-        assertEquals(List.of("Manual", "Dept", "Army", "Faction", "Stranger"), order);
+        assertEquals(List.of("Stranger", "Manual", "Dept", "Army", "Faction"), order);
     }
 
     @Test
@@ -180,24 +186,27 @@ class RelationshipResolverTest {
                 stored("Wavo", "Zero", "acquaintance", "點頭之交", 0, 0, 0),
                 stored("Wavo", "Lover", "lover", "戀人", 20, 90, 0));
 
-        List<String> order = RelationshipResolver.resolve(self, List.of(self, a, b, c, d), rows).stream()
+        List<String> order = RelationshipResolver.resolve(self, List.of(self, a, b, c, d), rows, Map.of(
+                "Mild", new RelationshipScores(0, 0, 10, 0), "Pal", new RelationshipScores(0, 0, 60, 0),
+                "Lover", new RelationshipScores(90, 20, 0, 0))).stream()
                 .map(RelationshipView::name).toList();
 
         assertEquals(List.of("Lover", "Pal", "Mild", "Zero"), order);
     }
 
     @Test
-    void resolve_Should_ReportZeroForAllThreeValues_When_RelationshipIsDerivedOrNone() {
+    void resolve_Should_ReportZeroForAllFourValues_When_RelationshipIsDerivedOrNone() {
         People self = person("Wavo", 1, 1, null);
         People mate = person("Mate", 9, 1, null);
         People stranger = person("Stranger", 8, 8, null);
 
-        List<RelationshipView> views = RelationshipResolver.resolve(self, List.of(self, mate, stranger), List.of());
+        List<RelationshipView> views = RelationshipResolver.resolve(self, List.of(self, mate, stranger), List.of(), Map.of());
 
         for (RelationshipView v : views) {
             assertEquals(0, v.lust());
             assertEquals(0, v.love());
             assertEquals(0, v.friendship());
+            assertEquals(0, v.hatred());
         }
     }
 
@@ -206,7 +215,7 @@ class RelationshipResolverTest {
         People self = person("Wavo", null, null, null);
         PeopleRelationship ghost = stored("Wavo", "Ghost", "friend", "已不存在", 0, 0, 50);
 
-        List<RelationshipView> views = RelationshipResolver.resolve(self, List.of(self), List.of(ghost));
+        List<RelationshipView> views = RelationshipResolver.resolve(self, List.of(self), List.of(ghost), Map.of());
 
         assertTrue(views.isEmpty());
     }
@@ -217,10 +226,12 @@ class RelationshipResolverTest {
         People other = person("Xica", null, null, null);
         PeopleRelationship wild = stored("Wavo", "Xica", "lover", "太愛了", -5, 500, 100);
 
-        RelationshipView view = find(RelationshipResolver.resolve(self, List.of(self, other), List.of(wild)), "Xica");
+        RelationshipView view = find(RelationshipResolver.resolve(self, List.of(self, other), List.of(wild),
+                Map.of("Xica", new RelationshipScores(500, -5, 100, 300))), "Xica");
 
         assertEquals(0, view.lust());
         assertEquals(100, view.love());
         assertEquals(100, view.friendship());
+        assertEquals(100, view.hatred());
     }
 }

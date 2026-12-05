@@ -21,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import tw.com.tymbackend.module.people.dao.PeopleRelationshipStore;
 import tw.com.tymbackend.module.people.dao.PeopleRepository;
+import tw.com.tymbackend.module.people.domain.dto.RelationshipScores;
 import tw.com.tymbackend.module.people.domain.vo.People;
 import tw.com.tymbackend.module.people.domain.vo.PeopleRelationship;
 
@@ -39,6 +40,21 @@ class PeopleRelationshipServiceTest {
 
     private static PeopleRelationship rel(String a, String b) {
         return new PeopleRelationship(a, b, "friend", "好友", null, 0, 0, 50);
+    }
+
+    @Test
+    void increment_OnlyWritesValidatedDirectedScores() {
+        var delta = new RelationshipScores(10, 0, 0, 5);
+        var result = new RelationshipScores(100, 0, 0, 20);
+        when(people.existsByName("A")).thenReturn(true);
+        when(people.existsByName("B")).thenReturn(true);
+        when(store.increment("A", "B", delta)).thenReturn(result);
+
+        assertEquals(result, service.increment(" A ", "B", delta));
+        assertThrows(IllegalArgumentException.class, () -> service.increment("A", "A", delta));
+        assertThrows(IllegalArgumentException.class, () -> service.increment("A", "B", RelationshipScores.ZERO));
+        assertThrows(IllegalArgumentException.class, () -> service.increment("A", "B", new RelationshipScores(0, 0, 0, -1)));
+        verify(store).increment("A", "B", delta);
     }
 
     @Test

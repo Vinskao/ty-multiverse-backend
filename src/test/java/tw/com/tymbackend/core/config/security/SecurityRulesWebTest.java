@@ -167,7 +167,8 @@ class SecurityRulesWebTest {
     static Stream<Arguments> adminOnlyEndpoints() {
         return Stream.of(
                 ep("POST", "/people/delete-all"), ep("DELETE", "/weapons/delete-all"),
-                ep("PUT", "/people/relationships"), ep("POST", "/people/relationships/sync"), ep("DELETE", "/people/relationships?person=a&other=b"),
+                ep("PUT", "/people/relationships"), ep("POST", "/people/relationships/sync"),
+                ep("POST", "/people/relationships/scores/increment"), ep("DELETE", "/people/relationships?person=a&other=b"),
                 ep("GET", "/people-images"), ep("POST", "/people-images"),
                 ep("PUT", "/people-images/bob"), ep("DELETE", "/people-images/bob"),
                 ep("GET", "/auth/admin"));

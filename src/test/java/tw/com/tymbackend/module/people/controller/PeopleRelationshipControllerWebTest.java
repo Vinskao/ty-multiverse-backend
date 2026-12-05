@@ -24,6 +24,7 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 
 import tw.com.tymbackend.core.config.security.SecurityConfig;
+import tw.com.tymbackend.module.people.domain.dto.RelationshipScores;
 import tw.com.tymbackend.module.people.domain.dto.RelationshipView;
 import tw.com.tymbackend.module.people.domain.vo.PeopleRelationship;
 import tw.com.tymbackend.module.people.service.PeopleRelationshipService;
@@ -41,14 +42,30 @@ class PeopleRelationshipControllerWebTest {
     @MockBean PeopleRelationshipService service;
 
     @Test
+    void increment_Should_RequireManageUsers() throws Exception {
+        String body = "{\"person\":\"A\",\"other\":\"B\",\"hatred\":5}";
+        var endpoint = "/people/relationships/scores/increment";
+        mvc.perform(post(endpoint).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(endpoint).with(user()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        when(service.increment("A", "B", new RelationshipScores(0, 0, 0, 5)))
+                .thenReturn(new RelationshipScores(0, 0, 0, 12));
+        mvc.perform(post(endpoint).with(admin()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.hatred").value(12));
+    }
+
+    @Test
     void get_Should_BePublicAndReturnViews() throws Exception {
         when(service.relationshipsOf("A")).thenReturn(Optional.of(
-                List.of(new RelationshipView("B", "B Code", "friend", "好友", null, 0, 10, 50, "manual"))));
+                List.of(new RelationshipView("B", "B Code", "friend", "好友", null, 0, 10, 50, 3, "manual"))));
         mvc.perform(get("/people/relationships/A"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].name").value("B"))
                 .andExpect(jsonPath("$.data[0].source").value("manual"))
-                .andExpect(jsonPath("$.data[0].friendship").value(50));
+                .andExpect(jsonPath("$.data[0].friendship").value(50))
+                .andExpect(jsonPath("$.data[0].hatred").value(3));
     }
 
     @Test

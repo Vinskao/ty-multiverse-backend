@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import tw.com.ty.common.response.BackendApiResponse;
 import tw.com.ty.common.response.ErrorCode;
+import tw.com.tymbackend.module.people.domain.dto.RelationshipScores;
 import tw.com.tymbackend.module.people.domain.vo.PeopleRelationship;
 import tw.com.tymbackend.module.people.service.PeopleRelationshipService;
 import tw.com.tymbackend.module.people.service.RelationshipSyncException;
@@ -62,6 +63,19 @@ public class PeopleRelationshipController {
         } catch (RelationshipSyncException e) {
             return ResponseEntity.badRequest().body(new BackendApiResponse<>(false, 400, e.getMessage(),
                     Map.of("problems", e.problems())));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(BackendApiResponse.error(ErrorCode.PEOPLE_INVALID_INPUT, e.getMessage()));
+        }
+    }
+
+    public record ScoreIncrement(String person, String other, int love, int lust, int friendship, int hatred) {}
+
+    @PostMapping("/scores/increment")
+    public ResponseEntity<?> increment(@RequestBody ScoreIncrement body) {
+        try {
+            var delta = new RelationshipScores(body.love(), body.lust(), body.friendship(), body.hatred());
+            return ResponseEntity.ok(BackendApiResponse.success(service.increment(body.person(), body.other(), delta)));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest()
                     .body(BackendApiResponse.error(ErrorCode.PEOPLE_INVALID_INPUT, e.getMessage()));

@@ -1,24 +1,28 @@
 package tw.com.tymbackend.module.people.dao;
 
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import tw.com.tymbackend.module.people.domain.vo.PeopleRelationship;
+import tw.com.tymbackend.module.people.domain.dto.RelationshipScores;
 
 /** people_relationship 資料表（見 db/people_relationship.sql）。 */
 @Repository
 public class PeopleRelationshipStore {
 
     private static final String UPSERT = """
-            insert into people_relationship(person, other, kind, label, label_en, lust, love, friendship) values (?,?,?,?,?,?,?,?)
+            insert into people_relationship(person, other, kind, label, label_en) values (?,?,?,?,?)
             on conflict (person, other) do update set kind = excluded.kind, label = excluded.label,
-              label_en = excluded.label_en, lust = excluded.lust, love = excluded.love,
-              friendship = excluded.friendship, updated_at = now()
+              label_en = excluded.label_en, updated_at = now()
             """;
 
     private final JdbcTemplate db;
@@ -30,13 +34,41 @@ public class PeopleRelationshipStore {
     /** 這個人寫過的、以及別人寫到他的所有列。 */
     public List<PeopleRelationship> involving(String name) {
         return db.query("""
-                select person, other, kind, label, label_en, lust, love, friendship
+                select person, other, kind, label, label_en
                 from people_relationship where person = ? or other = ?
                 """,
                 (row, n) -> new PeopleRelationship(row.getString("person"), row.getString("other"),
-                        row.getString("kind"), row.getString("label"), row.getString("label_en"),
-                        row.getInt("lust"), row.getInt("love"), row.getInt("friendship")),
+                        row.getString("kind"), row.getString("label"), row.getString("label_en"), 0, 0, 0),
                 name, name);
+    }
+
+    public Map<String, RelationshipScores> scoresFrom(String person) {
+        return db.query("select other, love, lust, friendship, hatred from people_relationship_score where person = ?",
+                rows -> {
+                    Map<String, RelationshipScores> scores = new HashMap<>();
+                    while (rows.next()) {
+                        scores.put(rows.getString("other"), readScores(rows));
+                    }
+                    return scores;
+                }, person);
+    }
+
+    public RelationshipScores increment(String person, String other, RelationshipScores delta) {
+        return db.queryForObject("""
+                insert into people_relationship_score as score (person, other, love, lust, friendship, hatred)
+                values (?,?,?,?,?,?)
+                on conflict (person, other) do update set
+                  love = least(100, score.love + excluded.love),
+                  lust = least(100, score.lust + excluded.lust),
+                  friendship = least(100, score.friendship + excluded.friendship),
+                  hatred = least(100, score.hatred + excluded.hatred)
+                returning love, lust, friendship, hatred
+                """, (row, n) -> readScores(row), person, other,
+                delta.love(), delta.lust(), delta.friendship(), delta.hatred());
+    }
+
+    private static RelationshipScores readScores(ResultSet row) throws SQLException {
+        return new RelationshipScores(row.getInt("love"), row.getInt("lust"), row.getInt("friendship"), row.getInt("hatred"));
     }
 
     public void upsert(PeopleRelationship r) {
@@ -69,7 +101,6 @@ public class PeopleRelationshipStore {
     }
 
     private static Object[] args(PeopleRelationship r) {
-        return new Object[] { r.getPerson(), r.getOther(), r.getKind(), r.getLabel(), r.getLabelEn(),
-                r.getLust(), r.getLove(), r.getFriendship() };
+        return new Object[] { r.getPerson(), r.getOther(), r.getKind(), r.getLabel(), r.getLabelEn() };
     }
 }

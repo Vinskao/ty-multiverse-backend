@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import tw.com.tymbackend.module.people.dao.PeopleRelationshipStore;
 import tw.com.tymbackend.module.people.dao.PeopleRepository;
+import tw.com.tymbackend.module.people.domain.dto.RelationshipScores;
 import tw.com.tymbackend.module.people.domain.dto.RelationshipView;
 import tw.com.tymbackend.module.people.domain.vo.PeopleRelationship;
 
@@ -28,7 +29,27 @@ public class PeopleRelationshipService {
     /** 這個人眼中所有其他人；找不到這個人時回 empty。 */
     public Optional<List<RelationshipView>> relationshipsOf(String name) {
         return people.findByName(name)
-                .map(self -> RelationshipResolver.resolve(self, people.findAll(), store.involving(name)));
+                .map(self -> RelationshipResolver.resolve(self, people.findAll(), store.involving(name),
+                        store.scoresFrom(name)));
+    }
+
+    public RelationshipScores increment(String person, String other, RelationshipScores delta) {
+        if (blank(person) || blank(other) || person.trim().equals(other.trim())) {
+            throw new IllegalArgumentException("person and other must identify two different people");
+        }
+        String from = person.trim();
+        String to = other.trim();
+        value("love", delta.love());
+        value("lust", delta.lust());
+        value("friendship", delta.friendship());
+        value("hatred", delta.hatred());
+        if (delta.equals(RelationshipScores.ZERO)) {
+            throw new IllegalArgumentException("at least one score increment must be positive");
+        }
+        if (!people.existsByName(from) || !people.existsByName(to)) {
+            throw new IllegalArgumentException("unknown person or other");
+        }
+        return store.increment(from, to, delta);
     }
 
     /** @throws IllegalArgumentException 欄位不合法，或其中一人不存在 */

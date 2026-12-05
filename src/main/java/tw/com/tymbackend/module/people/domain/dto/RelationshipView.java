@@ -11,6 +11,7 @@ package tw.com.tymbackend.module.people.domain.dto;
  * @param lust     慾望 0–100，沒有手動資料時為 0
  * @param love     愛 0–100，沒有手動資料時為 0
  * @param friendship 友誼 0–100，沒有手動資料時為 0
+ * @param hatred   反感 0–100，初始為 0
  * @param source   manual（自己填的）、manual-reverse（只有對方填過）、derived（由部門／軍團／陣營推導）、none
  */
 public record RelationshipView(
@@ -22,5 +23,6 @@ public record RelationshipView(
         int lust,
         int love,
         int friendship,
+        int hatred,
         String source) {
 }

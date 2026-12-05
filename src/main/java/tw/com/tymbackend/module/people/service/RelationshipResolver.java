@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import tw.com.tymbackend.module.people.domain.dto.RelationshipScores;
 import tw.com.tymbackend.module.people.domain.dto.RelationshipView;
 import tw.com.tymbackend.module.people.domain.vo.People;
 import tw.com.tymbackend.module.people.domain.vo.PeopleRelationship;
@@ -24,13 +25,14 @@ public final class RelationshipResolver {
     public static final String SOURCE_DERIVED = "derived";
     public static final String SOURCE_NONE = "none";
 
-    /** 三個值的上限；下限一律 0（與遊戲的 stat 夾在 0..STAT_MAX 相同）。 */
+    /** 四項分數的上限；下限一律 0（與遊戲的 stat 夾在 0..STAT_MAX 相同）。 */
     public static final int MAX_VALUE = 100;
 
     private RelationshipResolver() {
     }
 
-    public static List<RelationshipView> resolve(People self, List<People> all, List<PeopleRelationship> stored) {
+    public static List<RelationshipView> resolve(People self, List<People> all, List<PeopleRelationship> stored,
+            Map<String, RelationshipScores> scores) {
         Map<String, PeopleRelationship> own = new HashMap<>();
         Map<String, PeopleRelationship> reverse = new HashMap<>();
         for (PeopleRelationship row : stored) {
@@ -48,54 +50,53 @@ public final class RelationshipResolver {
             }
             PeopleRelationship mine = own.get(other.getName());
             PeopleRelationship theirs = reverse.get(other.getName());
+            RelationshipScores value = scores.getOrDefault(other.getName(), RelationshipScores.ZERO);
             if (mine != null) {
-                ranked.add(manual(other, mine, SOURCE_MANUAL));
+                ranked.add(manual(other, mine, SOURCE_MANUAL, value));
             } else if (theirs != null) {
-                ranked.add(manual(other, theirs, SOURCE_MANUAL_REVERSE));
+                ranked.add(manual(other, theirs, SOURCE_MANUAL_REVERSE, value));
             } else {
-                ranked.add(derived(self, other));
+                ranked.add(derived(self, other, value));
             }
         }
 
         return ranked.stream()
-                .sorted(Comparator.<Ranked>comparingInt(r -> r.tier)
-                        .thenComparing(Comparator.<Ranked>comparingInt(r -> -total(r.view)))
+                .sorted(Comparator.<Ranked>comparingInt(r -> -total(r.view))
+                        .thenComparingInt(r -> r.tier)
                         .thenComparing(r -> r.view.name()))
                 .map(r -> r.view)
                 .toList();
     }
 
-    private static Ranked manual(People other, PeopleRelationship row, String source) {
-        return new Ranked(0, new RelationshipView(other.getName(), other.getCodeName(), row.getKind(),
-                row.getLabel(), row.getLabelEn(), clamp(row.getLust()), clamp(row.getLove()),
-                clamp(row.getFriendship()), source));
+    private static Ranked manual(People other, PeopleRelationship row, String source, RelationshipScores value) {
+        return ranked(0, other, row.getKind(), row.getLabel(), row.getLabelEn(), source, value);
     }
 
-    private static Ranked derived(People self, People other) {
+    private static Ranked derived(People self, People other, RelationshipScores value) {
         if (sameId(self.getDeptId(), other.getDeptId())) {
-            return derivedRow(1, other, "same-dept", "同部門", "Same department");
+            return ranked(1, other, "same-dept", "同部門", "Same department", SOURCE_DERIVED, value);
         }
         if (sameId(self.getArmyId(), other.getArmyId())) {
-            return derivedRow(2, other, "same-army", "同軍團", "Same army");
+            return ranked(2, other, "same-army", "同軍團", "Same army", SOURCE_DERIVED, value);
         }
         if (sameText(self.getFaction(), other.getFaction())) {
-            return derivedRow(3, other, "same-faction", "同陣營", "Same faction");
+            return ranked(3, other, "same-faction", "同陣營", "Same faction", SOURCE_DERIVED, value);
         }
-        return new Ranked(4, new RelationshipView(other.getName(), other.getCodeName(), "none",
-                "尚無往來", "No known ties", 0, 0, 0, SOURCE_NONE));
+        return ranked(4, other, "none", "尚無往來", "No known ties", SOURCE_NONE, value);
     }
 
-    private static Ranked derivedRow(int tier, People other, String kind, String label, String labelEn) {
-        return new Ranked(tier, new RelationshipView(other.getName(), other.getCodeName(), kind, label, labelEn, 0, 0, 0,
-                SOURCE_DERIVED));
+    private static Ranked ranked(int tier, People other, String kind, String label, String labelEn,
+            String source, RelationshipScores score) {
+        return new Ranked(tier, new RelationshipView(other.getName(), other.getCodeName(), kind, label, labelEn,
+                clamp(score.lust()), clamp(score.love()), clamp(score.friendship()), clamp(score.hatred()), source));
     }
 
-    private static int clamp(Integer v) {
-        return v == null ? 0 : Math.max(0, Math.min(MAX_VALUE, v));
+    private static int clamp(int v) {
+        return Math.max(0, Math.min(MAX_VALUE, v));
     }
 
     private static int total(RelationshipView v) {
-        return v.lust() + v.love() + v.friendship();
+        return v.lust() + v.love() + v.friendship() + v.hatred();
     }
 
     private static boolean sameId(Integer a, Integer b) {
