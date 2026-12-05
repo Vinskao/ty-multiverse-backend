@@ -38,6 +38,8 @@ import tw.com.tymbackend.module.people.controller.PeopleController;
 import tw.com.tymbackend.module.people.controller.PeopleImageController;
 import tw.com.tymbackend.module.people.controller.WeaponDamageController;
 import tw.com.tymbackend.module.people.service.PeopleImageService;
+import tw.com.tymbackend.module.people.controller.PeopleRelationshipController;
+import tw.com.tymbackend.module.people.service.PeopleRelationshipService;
 import tw.com.tymbackend.module.people.service.PeopleService;
 import tw.com.tymbackend.module.people.service.WeaponDamageService;
 import tw.com.tymbackend.module.resource.controller.ResourceController;
@@ -57,11 +59,11 @@ import tw.com.tymbackend.support.SecuredWebSlice;
 @WebMvcTest({ AuthController.class, JavaDocController.class, KeycloakController.class, AiTokenUsageController.class,
         FileUploadController.class, GalleryController.class, LearnController.class, PeopleController.class,
         PeopleImageController.class, WeaponDamageController.class, ResourceController.class,
-        WeaponController.class })
+        WeaponController.class, PeopleRelationshipController.class })
 @ContextConfiguration(classes = { AuthController.class, JavaDocController.class, KeycloakController.class,
         AiTokenUsageController.class, FileUploadController.class, GalleryController.class, LearnController.class,
         PeopleController.class, PeopleImageController.class, WeaponDamageController.class, ResourceController.class,
-        WeaponController.class, SecurityConfig.class })
+        WeaponController.class, PeopleRelationshipController.class, SecurityConfig.class })
 @SecuredWebSlice
 @TestPropertySource(properties = {
         "url.frontend=http://front.test",
@@ -82,6 +84,7 @@ class SecurityRulesWebTest {
     @MockBean LearnService learnService;
     @MockBean tw.com.tymbackend.core.service.UserActivityReporter userActivityReporter;
     @MockBean PeopleService peopleService;
+    @MockBean PeopleRelationshipService peopleRelationshipService;
     @MockBean PeopleImageService peopleImageService;
     @MockBean WeaponDamageService weaponDamageService;
     @MockBean CompanyProductMappingService companyProductMappingService;
@@ -122,6 +125,7 @@ class SecurityRulesWebTest {
         return Stream.of(
                 ep("POST", "/people/insert"), ep("POST", "/people/update"), ep("POST", "/people/insert-multiple"),
                 ep("POST", "/people/delete-all"),
+                ep("PUT", "/people/relationships"), ep("DELETE", "/people/relationships?person=a&other=b"),
                 ep("POST", "/weapons"), ep("POST", "/weapons/insert-multiple"),
                 ep("DELETE", "/weapons/Sword"), ep("DELETE", "/weapons/delete-all"),
                 ep("PUT", "/weapons/Sword/attributes"), ep("PUT", "/weapons/Sword/base-damage"),
@@ -163,6 +167,7 @@ class SecurityRulesWebTest {
     static Stream<Arguments> adminOnlyEndpoints() {
         return Stream.of(
                 ep("POST", "/people/delete-all"), ep("DELETE", "/weapons/delete-all"),
+                ep("PUT", "/people/relationships"), ep("POST", "/people/relationships/sync"), ep("DELETE", "/people/relationships?person=a&other=b"),
                 ep("GET", "/people-images"), ep("POST", "/people-images"),
                 ep("PUT", "/people-images/bob"), ep("DELETE", "/people-images/bob"),
                 ep("GET", "/auth/admin"));
@@ -237,7 +242,7 @@ class SecurityRulesWebTest {
     static Stream<Arguments> publicEndpoints() {
         return Stream.of(
                 ep("GET", "/auth/visitor"), ep("GET", "/auth/health"),
-                ep("GET", "/people/names"), ep("POST", "/people/get-all"), ep("POST", "/people/get-by-name"),
+                ep("GET", "/people/names"), ep("GET", "/people/relationships/Wavo"), ep("POST", "/people/get-all"), ep("POST", "/people/get-by-name"),
                 ep("GET", "/people/damageWithWeapon?name=x"), ep("POST", "/people/batchDamageWithWeapon"),
                 ep("GET", "/weapons"), ep("GET", "/weapons/Sword"), ep("GET", "/weapons/owner/Bob"),
                 ep("GET", "/weapons/exists/Sword"), ep("GET", "/weapons/damage-range?minDamage=1&maxDamage=2"),

@@ -135,6 +135,11 @@ spec:
         - secretRef: {name: palais-access-credentials, optional: true}
         - secretRef: {name: health-data-credentials, optional: true}
         env:
+        # JWT 授權觀察（只記錄，不改放行/拒絕）；停用改 false。見 docs/JWT_POLICY_OBSERVATION.md
+        - name: JWT_POLICY_OBSERVE
+          value: "true"
+        - name: JWT_POLICY_EXPECTED_AUDIENCE
+          value: "peoplesystem"
         - name: TELEGRAM_BOT_TOKEN
           valueFrom:
             secretKeyRef: {name: telegram-notify, key: TELEGRAM_BOT_TOKEN, optional: true}

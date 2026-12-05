@@ -378,3 +378,5 @@ kubectl exec keycloak-559994d657-m8t7q -- \
 - Palais access application and review: [docs/PALAIS_ACCESS.md](docs/PALAIS_ACCESS.md)
 
 Apple 健康資料匯入與公開統計：[流程與開發方法](docs/HEALTH_DATA.md)。
+
+人物關係、人物檔案面板與批次建立 SSO 帳號：[流程與開發方法](docs/PEOPLE_RELATIONSHIPS.md)。
