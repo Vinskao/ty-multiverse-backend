@@ -49,6 +49,12 @@ PeopleSystem 的 `relationship` 分頁繼續供應固定關係。Apps Script 保
 3. 既有環境先套 `db/people_relationship_score.sql` 再部署後端。全新環境依序套 `db/people_relationship.sql` 與 `db/people_relationship_score.sql`。兩份可重複執行。
 4. 測試指令：`mvn -B -Dtest=PeopleRelationshipControllerWebTest,PeopleRelationshipServiceTest,RelationshipResolverTest,SecurityRulesWebTest test`。前端使用 `node node_modules/vitest/vitest.mjs run tests/palais tests/lang/literalCoverage.test.ts`。
 
+## 一次性軍團友誼初始化
+
+2026-12-06 先從 PeopleSystem 的 `armyMain` 核對 `memberMain` 軍團 ID，再同步修正的欄位。手動執行 `db/people_relationship_seed_army_friendship.sql`，將同派系、同軍團 ID 且軍團名稱一致的不同角色，各方向的未建立分數初始化為友誼 50。其他分數沿用 0，既有分數列保留。使用 `psql -1 -v ON_ERROR_STOP=1 -f` 在單一交易內執行，確認首次結果與預估配對數相符。重跑時由 `people_relationship_seed_run` 的唯一紀錄略過初始化。後續新增成員沿用正常初值。
+
+軍團欄位修正應依人名比對後就地更新。舊版 Apps Script 整表同步會執行 `delete-all`，而關係表的外鍵會在刪除人物時連帶刪除固定關係和動態分數。
+
 ## 批次建立 SSO 帳號
 
 `scripts/import_people_to_sso.py`（測試 `scripts/tests/test_import_people_to_sso.py`）。**預設只預演**，加 `--apply` 才會建立。
