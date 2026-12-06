@@ -34,6 +34,7 @@ public class HealthDataController {
     private static final long MAX_TCX = 30L * 1024 * 1024;
     /** The daily activity totals the shortcuts send; these are public together with the running statistics. */
     private static final List<String> CHARTED = List.of("StepCount", "DistanceWalkingRunning", "FlightsClimbed", "AppleExerciseTime", "ActiveEnergyBurned");
+    private static final List<String> WALKING = List.of("StepCount", "DistanceWalkingRunning");
     private static final LocalDate EARLIEST = LocalDate.of(2000, 1, 1);
     private static final ZoneId ZONE = ZoneId.of("Asia/Taipei");
 
@@ -170,7 +171,9 @@ public class HealthDataController {
         LocalDate today = LocalDate.now(ZONE);
         var other = Map.of("activities", store.activities().stream().filter(a -> !"Running".equals(a.get("activity"))).toList(),
                 "metrics", store.overview(today).stream().filter(m -> CHARTED.contains(m.get("metric"))).toList(),
-                "series", store.series(CHARTED, today.minusDays(29)));
+                "series", store.series(CHARTED, today.minusDays(29)),
+                // The walking tab's 12 weeks of all-day steps and distance (iPhone), kept apart from the 30-day sparklines.
+                "walkSeries", store.series(WALKING, today.minusWeeks(12)));
         return BackendApiResponse.success("跑步摘要", Map.of("running", RunningStats.of(store.runs(), store.hikes(), today),
                 "records", RunningRecords.of(store.recordEntries("Running"), store.recordEntries("Hiking"), today), "other", other,
                 "workouts", store.workoutsSince(today.minusWeeks(53))));

@@ -198,13 +198,21 @@ class HealthDataSecurityWebTest {
                 .andExpect(jsonPath("$.data.workouts").isArray())
                 .andExpect(jsonPath("$.data.length()").value(4));
         verify(store).workoutsSince(any());
-        verify(store).series(argThat(metrics -> metrics.contains("StepCount") && !metrics.contains("HeartRate")), any());
+        verify(store).series(argThat(metrics -> metrics.contains("StepCount") && metrics.contains("FlightsClimbed") && !metrics.contains("HeartRate")), any());
         for (String path : List.of("/health-data/overview", "/health-data/metrics", "/health-data/daily?metric=HeartRate")) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());
             mvc.perform(get(path).with(user("member"))).andExpect(status().isForbidden());
             mvc.perform(get(path).with(user("checker").roles("palais-checker"))).andExpect(status().isOk());
             mvc.perform(get(path).with(user("owner").roles("manage-users"))).andExpect(status().isOk());
         }
+    }
+
+    @Test
+    void summaryAlsoCarriesTwelveWeeksOfDailyStepsAndDistanceForTheWalkingTab() throws Exception {
+        mvc.perform(get("/health-data/summary")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.other.walkSeries").isArray());
+        verify(store).series(eq(List.of("StepCount", "DistanceWalkingRunning")),
+                eq(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Taipei")).minusWeeks(12)));
     }
 
     @Test
