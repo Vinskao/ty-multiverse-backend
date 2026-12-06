@@ -196,8 +196,10 @@ class HealthDataSecurityWebTest {
                 .andExpect(jsonPath("$.data.running.weeks.length()").value(12))
                 .andExpect(jsonPath("$.data.other.series").isArray())
                 .andExpect(jsonPath("$.data.workouts").isArray())
-                .andExpect(jsonPath("$.data.length()").value(4));
+                .andExpect(jsonPath("$.data.runDetails").isArray())
+                .andExpect(jsonPath("$.data.length()").value(5));
         verify(store).workoutsSince(any());
+        verify(store).runDetailsSince(any(), eq(8));
         verify(store).series(argThat(metrics -> metrics.contains("StepCount") && metrics.contains("FlightsClimbed") && !metrics.contains("HeartRate")), any());
         for (String path : List.of("/health-data/overview", "/health-data/metrics", "/health-data/daily?metric=HeartRate")) {
             mvc.perform(get(path)).andExpect(status().isUnauthorized());

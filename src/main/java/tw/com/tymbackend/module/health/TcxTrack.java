@@ -29,7 +29,18 @@ final class TcxTrack {
     static final double PAUSE_RATIO = 5;
 
     record Summary(Double avgHr, Integer maxHr, Map<Integer, Integer> hrSeconds, Double ascentM, Double descentM,
-                   Double best1kS, Double best5kS, Double movingS, Double movingM) {}
+                   Double best1kS, Double best5kS, Double movingS, Double movingM, Profile profile) {}
+
+    /** One kilometre (or the last piece, at least 100 m): pace per km, climb (negative is downhill) and average heart rate. */
+    record Split(double km, double paceS, double altDeltaM, Integer hr) {}
+
+    /**
+     * What the run looked like along the way, without a route: pace, heart rate and altitude every 100 m of distance, plus the
+     * kilometre splits. A walking start or a stop shows up as slow pace, as it does in the watch app.
+     */
+    record Profile(List<Double> paceS, List<Integer> hr, List<Double> altM, List<Split> splits) {}
+
+    static final double PROFILE_STEP_M = 100;
 
     private final List<double[]> points = new ArrayList<>(); // time s, distance m, altitude m (NaN if none), heart rate
 
@@ -76,7 +87,101 @@ final class TcxTrack {
         double[] climb = climb();
         return new Summary(weight > 0 ? weighted / weight : null, weight > 0 ? max : null, seconds,
                 climb == null ? null : climb[0], climb == null ? null : climb[1], best(1000), best(5000),
-                moving == null ? null : moving[0], moving == null ? null : moving[1]);
+                moving == null ? null : moving[0], moving == null ? null : moving[1], profile());
+    }
+
+    /** Cumulative distance with implausible steps (a long pause, a GPS jump) contributing none; their time still counts. */
+    private double[] repairedDistances() {
+        int n = points.size();
+        double[] repaired = new double[n];
+        for (int i = 1; i < n; i++) {
+            double dt = points.get(i)[0] - points.get(i - 1)[0];
+            double dd = points.get(i)[1] - points.get(i - 1)[1];
+            boolean plausible = dt > 0 && dt <= MAX_GAP_S && dd >= 0 && dd / dt <= MAX_SPEED_MS;
+            repaired[i] = repaired[i - 1] + (plausible ? dd : 0);
+        }
+        return repaired;
+    }
+
+    /** Value of column {@code col} (0 time, 2 altitude) at a distance, interpolated between the two points around it. */
+    private double at(double[] repaired, double distance, int col) {
+        int lo = 0;
+        int hi = repaired.length - 1;
+        while (lo < hi) { // first point at or beyond the distance
+            int mid = (lo + hi) >>> 1;
+            if (repaired[mid] >= distance) {
+                hi = mid;
+            } else {
+                lo = mid + 1;
+            }
+        }
+        if (lo == 0 || repaired[lo] == repaired[lo - 1]) {
+            return points.get(lo)[col];
+        }
+        double fraction = (distance - repaired[lo - 1]) / (repaired[lo] - repaired[lo - 1]);
+        return points.get(lo - 1)[col] + fraction * (points.get(lo)[col] - points.get(lo - 1)[col]);
+    }
+
+    private static double round1(double value) {
+        return Math.round(value * 10) / 10.0;
+    }
+
+    private Profile profile() {
+        int n = points.size();
+        if (n < 2) {
+            return null;
+        }
+        double[] repaired = repairedDistances();
+        double total = repaired[n - 1];
+        int buckets = (int) Math.floor(total / PROFILE_STEP_M + 1e-9);
+        int pieces = (int) Math.floor(total / 1000 + 1e-9) + (total - Math.floor(total / 1000 + 1e-9) * 1000 >= 100 - 1e-9 ? 1 : 0);
+        if (buckets == 0) {
+            return null;
+        }
+        double[] bucketHr = new double[buckets];
+        double[] bucketWeight = new double[buckets];
+        double[] pieceHr = new double[pieces];
+        double[] pieceWeight = new double[pieces];
+        for (int i = 0; i < n - 1; i++) {
+            int hr = (int) points.get(i)[3];
+            double dt = Math.min(points.get(i + 1)[0] - points.get(i)[0], MAX_HR_WEIGHT_S);
+            if (hr < HR_MIN || hr > HR_MAX || dt <= 0) {
+                continue;
+            }
+            double mid = (repaired[i] + repaired[i + 1]) / 2;
+            int bucket = (int) (mid / PROFILE_STEP_M);
+            if (bucket < buckets) {
+                bucketHr[bucket] += hr * dt;
+                bucketWeight[bucket] += dt;
+            }
+            int piece = (int) (mid / 1000);
+            if (piece < pieces) {
+                pieceHr[piece] += hr * dt;
+                pieceWeight[piece] += dt;
+            }
+        }
+        List<Double> pace = new ArrayList<>();
+        List<Integer> heart = new ArrayList<>();
+        List<Double> altitude = new ArrayList<>();
+        for (int b = 0; b < buckets; b++) {
+            double from = b * PROFILE_STEP_M;
+            double to = from + PROFILE_STEP_M;
+            pace.add(round1((at(repaired, to, 0) - at(repaired, from, 0)) / (PROFILE_STEP_M / 1000)));
+            heart.add(bucketWeight[b] > 0 ? (int) Math.round(bucketHr[b] / bucketWeight[b]) : null);
+            double alt = at(repaired, to, 2);
+            altitude.add(Double.isNaN(alt) ? null : round1(alt));
+        }
+        List<Split> splits = new ArrayList<>();
+        for (int k = 0; k < pieces; k++) {
+            double from = k * 1000.0;
+            double to = Math.min(from + 1000, total);
+            double altFrom = at(repaired, from, 2);
+            double altTo = at(repaired, to, 2);
+            splits.add(new Split(round1((to - from) / 100) / 10, round1((at(repaired, to, 0) - at(repaired, from, 0)) / ((to - from) / 1000)),
+                    Double.isNaN(altFrom) || Double.isNaN(altTo) ? 0 : round1(altTo - altFrom),
+                    pieceWeight[k] > 0 ? (int) Math.round(pieceHr[k] / pieceWeight[k]) : null));
+        }
+        return new Profile(pace, heart, altitude, splits);
     }
 
     /** Whether the step from point i to point i + 1 is real movement: at most 30 s long, between about 1 km/h and 8 m/s. */
@@ -141,13 +246,7 @@ final class TcxTrack {
         if (n < 2) {
             return null;
         }
-        double[] repaired = new double[n];
-        for (int i = 1; i < n; i++) {
-            double dt = points.get(i)[0] - points.get(i - 1)[0];
-            double dd = points.get(i)[1] - points.get(i - 1)[1];
-            boolean plausible = dt > 0 && dt <= MAX_GAP_S && dd >= 0 && dd / dt <= MAX_SPEED_MS;
-            repaired[i] = repaired[i - 1] + (plausible ? dd : 0);
-        }
+        double[] repaired = repairedDistances();
         Double best = null;
         int j = 0;
         for (int i = 0; i < n; i++) {

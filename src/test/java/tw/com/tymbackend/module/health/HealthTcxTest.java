@@ -111,6 +111,45 @@ class HealthTcxTest {
     }
 
     @Test
+    void keepsKilometreSplitsAndAHundredMetreProfileWithoutAnyPosition() {
+        // 2100 m at 3 m/s (333 s per km), climbing 0.5 m per second (about 167 m per km), heart rate 150.
+        var profile = HealthTcx.parseDetailed(new ByteArrayInputStream(climbingRun("Running", 700, 0.5, 150).getBytes(StandardCharsets.UTF_8)))
+                .get(0).detail().track().profile();
+        assertEquals(3, profile.splits().size(), "two full kilometres and the last 100 m");
+        var first = profile.splits().get(0);
+        assertEquals(1.0, first.km(), 1e-9);
+        assertEquals(333, first.paceS(), 2);
+        assertEquals(167, first.altDeltaM(), 5);
+        assertEquals(150, first.hr(), 1);
+        assertEquals(0.1, profile.splits().get(2).km(), 1e-6);
+        assertEquals(333, profile.splits().get(2).paceS(), 5, "pace of a short last piece is still per km");
+        assertEquals(21, profile.paceS().size());
+        assertEquals(333, profile.paceS().get(5), 3);
+        assertEquals(150, profile.hr().get(5));
+        assertEquals(100 + 0.5 * 100 / 3.0 * 6, profile.altM().get(5), 3);
+    }
+
+    @Test
+    void theProfileIsStoredAsJsonWithoutAnyCoordinates() throws Exception {
+        var profile = HealthTcx.parseDetailed(new ByteArrayInputStream(climbingRun("Running", 700, 0.5, 150).getBytes(StandardCharsets.UTF_8)))
+                .get(0).detail().track().profile();
+        var json = new com.fasterxml.jackson.databind.ObjectMapper().readTree(HealthDataStore.profileJson(profile));
+        assertEquals(21, json.get("paceS").size());
+        assertEquals(3, json.get("splits").size());
+        assertEquals(1.0, json.get("splits").get(0).get("km").asDouble(), 1e-9);
+        assertFalse(json.toString().toLowerCase().contains("lat"));
+        assertNull(HealthDataStore.profileJson(null));
+    }
+
+    @Test
+    void aWalkingStartShowsUpAsSlowSplitsAndAFlatRunHasNoAltitudeDeltaWhenThereIsNoAltitude() {
+        var profile = HealthTcx.parseDetailed(new ByteArrayInputStream(climbingRun("Running", 700, 0.0, 0).getBytes(StandardCharsets.UTF_8)))
+                .get(0).detail().track().profile();
+        assertNull(profile.splits().get(0).hr(), "no heart rate in the file");
+        assertEquals(0, profile.splits().get(0).altDeltaM(), 1);
+    }
+
+    @Test
     void theSameRunOnTheFlatIsARoadRunAndTheWorkoutNumbersAreUnchanged() {
         var parsed = HealthTcx.parseDetailed(new ByteArrayInputStream(climbingRun("Running", 700, 0.0, 150).getBytes(StandardCharsets.UTF_8)));
         assertEquals("RoadRun", parsed.get(0).detail().kind());

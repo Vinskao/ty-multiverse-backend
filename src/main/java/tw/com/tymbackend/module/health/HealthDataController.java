@@ -176,7 +176,8 @@ public class HealthDataController {
                 "walkSeries", store.series(WALKING, today.minusWeeks(12)));
         return BackendApiResponse.success("跑步摘要", Map.of("running", RunningStats.of(store.runs(), store.hikes(), today),
                 "records", RunningRecords.of(store.recordEntries("Running"), store.recordEntries("Hiking"), today), "other", other,
-                "workouts", store.workoutsSince(today.minusWeeks(53))));
+                "workouts", store.workoutsSince(today.minusWeeks(53)),
+                "runDetails", store.runDetailsSince(today.minusDays(120), 8)));
     }
 
     @GetMapping("/overview")

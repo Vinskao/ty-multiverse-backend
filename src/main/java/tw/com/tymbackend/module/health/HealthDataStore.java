@@ -67,9 +67,10 @@ class HealthDataStore {
             var t = p.detail().track();
             db.update("""
                     update health_workout set kind = ?, ascent_m = ?, descent_m = ?, avg_hr = ?, max_hr = ?,
-                      hr_seconds = ?::jsonb, best_1k_s = ?, best_5k_s = ?, moving_s = ?, moving_m = ? where source_id = ?
+                      hr_seconds = ?::jsonb, best_1k_s = ?, best_5k_s = ?, moving_s = ?, moving_m = ?, profile = ?::jsonb where source_id = ?
                     """, p.detail().kind(), t.ascentM(), t.descentM(), t.avgHr(), t.maxHr(),
-                    t.hrSeconds().isEmpty() ? null : hrJson(t.hrSeconds()), t.best1kS(), t.best5kS(), t.movingS(), t.movingM(), key);
+                    t.hrSeconds().isEmpty() ? null : hrJson(t.hrSeconds()), t.best1kS(), t.best5kS(), t.movingS(), t.movingM(),
+                    profileJson(t.profile()), key);
         }
     }
 
@@ -77,6 +78,44 @@ class HealthDataStore {
     List<Double> movingSpeedsKmh(String activity) {
         return db.query("select coalesce(moving_m, distance_m) / moving_s * 3.6 from health_workout where activity = ? and moving_s > 0 and coalesce(moving_m, distance_m) > 0",
                 (row, n) -> row.getDouble(1), activity);
+    }
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper JSON = new com.fasterxml.jackson.databind.ObjectMapper();
+
+    static String profileJson(TcxTrack.Profile profile) {
+        if (profile == null) {
+            return null;
+        }
+        try {
+            return JSON.writeValueAsString(profile);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * The newest running workouts that have a stored profile (splits and 100 m curves) since a day, newest first, for the splits
+     * and charts and the race prediction's fatigue estimate. Older uploads without a profile are left out.
+     */
+    List<Map<String, Object>> runDetailsSince(LocalDate from, int limit) {
+        return db.query("""
+                select day::text, distance_m, duration_s, avg_hr, max_hr, ascent_m, profile::text from health_workout
+                where activity = 'Running' and profile is not null and day >= ? order by day desc, source_id limit ?
+                """, (row, n) -> {
+            Map<String, Object> run = new java.util.LinkedHashMap<>();
+            run.put("day", row.getString(1));
+            run.put("km", row.getDouble(2) / 1000);
+            run.put("seconds", row.getDouble(3));
+            run.put("avgHr", row.getObject(4));
+            run.put("maxHr", row.getObject(5));
+            run.put("ascentM", row.getObject(6));
+            try {
+                run.put("profile", JSON.readTree(row.getString(7)));
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                run.put("profile", null);
+            }
+            return run;
+        }, Date.valueOf(from), limit);
     }
 
     private static String hrJson(Map<Integer, Integer> seconds) {

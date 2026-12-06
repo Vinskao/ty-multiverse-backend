@@ -148,3 +148,20 @@ flowchart LR
   P --> C[本週三數字＋12 週折線]
   P --> K[連續週數＋本月圓點]
 ```
+
+## 每次跑步的分段與曲線（profile）
+
+TCX 上傳時除了摘要，也存 `health_workout.profile`（jsonb，**不含任何座標**）：每 100 公尺一點的配速、心率、海拔，以及每公里分段（`km`、`paceS`、`altDeltaM`、`hr`；最後不足 1 公里但至少 100 公尺的一段也保留）。走路暖身與停下來的時間照實計入配速，和手錶 App 一致。`GET /health-data/summary` 的 `runDetails` 帶最近 8 次有 profile 的跑步（120 天內）。
+
+```mermaid
+flowchart LR
+  A[WorkOutDoors TCX] --> B[TcxTrack.profile]
+  B --> C[(health_workout.profile)]
+  C --> D[/summary runDetails/]
+  D --> E[前端：分段表、配速圖、心率圖]
+  D --> F[完賽預測：分段量出配速衰退 → 個人化指數]
+```
+
+- 前端用分段量出配速衰退（扣掉比中位數慢 30% 以上的走路／停留段），換算成 Riegel 指數，與一般模型（1.06）平均後外推 10K／半馬／全馬。
+- **部署順序**：先對資料庫執行 `ALTER TABLE health_workout ADD COLUMN IF NOT EXISTS profile jsonb;`（`db/health_data.sql` 末段），再部署後端；沒有欄位時 TCX 上傳會直接失敗。
+- 舊的跑步沒有 profile，要把該次 TCX 重新分享一次（key 相同，只會覆寫同一列）。

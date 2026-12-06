@@ -43,3 +43,7 @@ CREATE INDEX IF NOT EXISTS health_workout_kind ON health_workout(kind, day);
 ALTER TABLE health_workout ADD COLUMN IF NOT EXISTS moving_s double precision CHECK (moving_s >= 0);
 -- Metres actually moved (TCX uploads). The file's total distance also counts GPS drift while a watch stood still.
 ALTER TABLE health_workout ADD COLUMN IF NOT EXISTS moving_m double precision CHECK (moving_m >= 0);
+-- How the run looked along the way (TCX uploads), never a route: {"paceS": [...], "hr": [...], "altM": [...]} every 100 m of
+-- distance, and "splits": [{"km", "paceS", "altDeltaM", "hr"}] per kilometre. Shown as the splits and charts, and used for the
+-- race prediction's fatigue estimate. Runs uploaded before this column existed need their TCX shared once more.
+ALTER TABLE health_workout ADD COLUMN IF NOT EXISTS profile jsonb;
