@@ -180,7 +180,7 @@ class HealthDataStore {
                 select activity, day::text as day,
                        coalesce(case when moving_s is not null and moving_m is not null and duration_s > 5 * moving_s then moving_m else distance_m end, 0) / 1000 as km,
                        case when moving_s is not null and moving_m is not null and duration_s > 5 * moving_s then moving_s else duration_s end as seconds,
-                       ascent_m as "ascentM"
+                       ascent_m as "ascentM", best_5k_s as "best5kSeconds"
                 from health_workout where day >= ? order by day
                 """, Date.valueOf(from));
     }
