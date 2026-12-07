@@ -25,7 +25,6 @@ CREATE TABLE people (
     favorite_foods VARCHAR(255),
     job VARCHAR(255),
     physics VARCHAR(255),
-    known_as VARCHAR(255),
     personality VARCHAR(255),
     interest VARCHAR(255),
     likes VARCHAR(255),

@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+import com.fasterxml.jackson.annotation.JsonSetter;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -34,7 +35,7 @@ import lombok.NoArgsConstructor;
 @JsonPropertyOrder({
     "codeFirstName", "codeLastName", "title", "name", "physicPower", "magicPower", "utilityPower",
     "dob", "race", "attributes", "gender", "assSize", "boobsSize", "heightCm", "weightKg",
-    "profession", "combat", "favoriteFoods", "job", "physics", "knownAs", "personality",
+    "profession", "combat", "favoriteFoods", "job", "physics", "personality",
     "interest", "likes", "dislikes", "concubine", "faction", "armyId", "armyName",
     "deptId", "deptName", "originArmyId", "originArmyName", "gaveBirth", "email", "age",
     "proxy", "baseAttributes", "bonusAttributes", "stateAttributes"
@@ -184,12 +185,11 @@ public class People {
     @Column(name = "physics", columnDefinition = "VARCHAR(255)")
     private String physics;
 
-    /**
-     * 別名
-     * <p>人物被稱為的其他名稱</p>
-     */
-    @Column(name = "known_as", columnDefinition = "VARCHAR(255)")
-    private String knownAs;
+    /** Reads older client requests during the title rollout. */
+    @JsonSetter("knownAs")
+    public void readLegacyTitle(String value) {
+        if (title == null) title = value;
+    }
 
     /**
      * 個性

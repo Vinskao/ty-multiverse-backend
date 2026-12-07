@@ -100,3 +100,21 @@ flowchart LR
 1. 保留 `nameOriginal`，在 `memberMain` 最後加 `firstName`（名）和 `lastName`（姓）。只有拆法已確認的列才填，複姓與日文姓名可以直接指定。
 2. 先套用 `db/people_name_parts.sql`，再發布 backend 與 Rust consumer。`People.gs` 的 `syncPeople` 依標題讀取姓名欄位，經 `/people/insert-multiple` 以 `name` 為主鍵批次同步。批次同步以試算表為準，空白欄位寫回空值。個別 `/people/update` 請求省略欄位時保留既有值。
 3. 先用 `PalaisSsoPlanTest` 重現整串姓名留在名欄的情況，再檢查預覽和建立清單。沿用 Palais 的服務帳號。部署後從皇宮頁核對預覽，再確認寫入結果。
+
+## 人員稱號同步（2026-12-07）
+
+```mermaid
+flowchart LR
+  S["memberMain · title"] --> G["People.gs · Gateway"]
+  G --> B["Backend · people API"]
+  B --> R["Rust consumer"]
+  B --> D[("people.title")]
+  R --> D
+```
+
+### 開發方法
+
+1. 先核對試算表與備份。保留已填的 `title`，用 `knownAs` 補空白，再移除工作分頁的舊欄。Apps Script 依欄名讀取，只送 `title`。
+2. 先執行 `db/people_title_backfill.sql`，再部署後端、Gateway 與 Rust consumer。舊輸入的 `knownAs` 仍可讀取以兼容舊客戶端和佇列訊息，輸出使用 `title`。
+3. 在所有仍會查 `known_as` 的服務換版後，才執行 `db/people_title_drop_legacy.sql`。保留試算表備份供查詢舊值。
+4. 用 `mvn test` 跑後端的 `PeopleTitleTest` 與 Gateway 的 `PeopleTest`，用 `cargo test --locked` 跑 consumer 的舊訊息相容測試。

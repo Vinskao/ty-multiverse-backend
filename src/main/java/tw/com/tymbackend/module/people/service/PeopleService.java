@@ -267,7 +267,6 @@ public class PeopleService {
         if (updated.getFavoriteFoods() != null) existing.setFavoriteFoods(updated.getFavoriteFoods());
         if (updated.getJob() != null) existing.setJob(updated.getJob());
         if (updated.getPhysics() != null) existing.setPhysics(updated.getPhysics());
-        if (updated.getKnownAs() != null) existing.setKnownAs(updated.getKnownAs());
         if (updated.getPersonality() != null) existing.setPersonality(updated.getPersonality());
         if (updated.getInterest() != null) existing.setInterest(updated.getInterest());
         if (updated.getLikes() != null) existing.setLikes(updated.getLikes());
