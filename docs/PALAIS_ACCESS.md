@@ -83,7 +83,7 @@ Follow-ups this inventory found:
 
 ```mermaid
 flowchart LR
-  S["memberMain · firstName / lastName"] -->|"以 name 更新 /people/update"| R["PeopleService 或 people-update consumer"]
+  S["memberMain · firstName / lastName"] -->|"People.gs · /people/insert-multiple"| R["PeopleService 或 Rust consumer"]
   R --> DB[(people)]
   P[/palais 按鈕/] -->|GET 預覽| C[PalaisSsoController]
   P -->|確認後 POST| C
@@ -98,5 +98,5 @@ flowchart LR
 ### 開發方法（2026-12-07）
 
 1. 保留 `nameOriginal`，在 `memberMain` 最後加 `firstName`（名）和 `lastName`（姓）。只有拆法已確認的列才填，複姓與日文姓名可以直接指定。
-2. 先套用 `db/people_name_parts.sql`，再發布 backend 與 Rust consumer。同步 payload 使用 `name` 作為主鍵，帶上有設定的 `firstName` 和 `lastName`。請求省略欄位時保留資料庫的值。
+2. 先套用 `db/people_name_parts.sql`，再發布 backend 與 Rust consumer。`People.gs` 的 `syncPeople` 依標題讀取姓名欄位，經 `/people/insert-multiple` 以 `name` 為主鍵批次同步。批次同步以試算表為準，空白欄位寫回空值。個別 `/people/update` 請求省略欄位時保留既有值。
 3. 先用 `PalaisSsoPlanTest` 重現整串姓名留在名欄的情況，再檢查預覽和建立清單。沿用 Palais 的服務帳號。部署後從皇宮頁核對預覽，再確認寫入結果。
