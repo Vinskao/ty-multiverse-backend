@@ -13,7 +13,7 @@ pipeline {
                   - name: dockerhub-credentials
                   containers:
                   - name: maven
-                    image: maven:3.9.8-eclipse-temurin-21
+                    image: docker.io/library/maven:3.9.8-eclipse-temurin-21
                     command: ["cat"]
                     tty: true
                     resources:
@@ -30,7 +30,7 @@ pipeline {
                       name: workspace-volume
                     workingDir: /home/jenkins/agent
                   - name: docker
-                    image: docker:23-dind
+                    image: docker.io/library/docker:23-dind
                     privileged: true
                     securityContext:
                       privileged: true
@@ -50,7 +50,7 @@ pipeline {
                     - mountPath: /home/jenkins/agent
                       name: workspace-volume
                   - name: kubectl
-                    image: bitnami/kubectl:latest
+                    image: docker.io/bitnami/kubectl:latest
                     command: ["/bin/sh"]
                     args: ["-c", "while true; do sleep 30; done"]
                     imagePullPolicy: Always
@@ -67,7 +67,7 @@ pipeline {
                     - mountPath: /home/jenkins/agent
                       name: workspace-volume
                   - name: jnlp
-                    image: jenkins/inbound-agent:3309.v27b_9314fd1a_4-1-jdk21
+                    image: docker.io/jenkins/inbound-agent:3309.v27b_9314fd1a_4-1-jdk21
                     resources:
                       requests:
                         cpu: "25m"
@@ -90,7 +90,7 @@ pipeline {
         disableConcurrentBuilds()
     }
     environment {
-        DOCKER_IMAGE = 'papakao/ty-multiverse-backend'
+        DOCKER_IMAGE = 'docker.io/papakao/ty-multiverse-backend'
         DOCKER_TAG = "${BUILD_NUMBER}"
         SERVER_PORT = "8080"
         LOGGING_LEVEL = "INFO"

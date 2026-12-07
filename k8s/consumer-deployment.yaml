@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
       - name: consumer
-        image: openjdk:17-jre-slim
+        image: docker.io/library/openjdk:17-jre-slim
         command: ["java", "-jar", "/app/consumer.jar"]
         env:
         - name: SPRING_PROFILES_ACTIVE

@@ -98,7 +98,7 @@ spec:
           allowPrivilegeEscalation: false
           capabilities:
             drop: ["ALL"]
-        image: papakao/ty-multiverse-backend:latest
+        image: docker.io/papakao/ty-multiverse-backend:latest
         imagePullPolicy: Always
         ports:
         - containerPort: 8080

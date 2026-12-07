@@ -108,7 +108,7 @@ spec:
       initContainers:
       # 保險措施：PVC 上殘留的 cookie 權限若不是 0600，Erlang 開機會直接 crash。
       - name: fix-erlang-cookie
-        image: rabbitmq:4.1-management
+        image: docker.io/library/rabbitmq:4.1-management
         command:
         - sh
         - -c
@@ -118,7 +118,7 @@ spec:
           mountPath: /var/lib/rabbitmq
       containers:
       - name: rabbitmq
-        image: rabbitmq:4.1-management
+        image: docker.io/library/rabbitmq:4.1-management
         ports:
         - containerPort: 5672
           name: amqp
