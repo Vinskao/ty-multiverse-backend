@@ -87,7 +87,7 @@ public final class RelationshipResolver {
 
     private static Ranked ranked(int tier, People other, String kind, String label, String labelEn,
             String source, RelationshipScores score) {
-        return new Ranked(tier, new RelationshipView(other.getName(), other.getCodeName(), kind, label, labelEn,
+        return new Ranked(tier, new RelationshipView(other.getName(), kind, label, labelEn,
                 clamp(score.lust()), clamp(score.love()), clamp(score.friendship()), clamp(score.hatred()), source));
     }
 

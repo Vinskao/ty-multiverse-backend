@@ -98,7 +98,7 @@ class SecurityRulesWebTest {
                 .thenReturn(java.util.Optional.of(new tw.com.tymbackend.module.weapon.domain.vo.Weapon()));
     }
 
-    private static final String JSON = "{\"name\":\"x\",\"codeName\":\"x\",\"id\":1,\"owner\":\"x\"}";
+    private static final String JSON = "{\"name\":\"x\",\"id\":1,\"owner\":\"x\"}";
     private static final String JSON_LIST = "[" + JSON + "]";
 
     private static Arguments ep(String method, String path) {

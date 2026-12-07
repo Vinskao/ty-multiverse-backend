@@ -69,9 +69,15 @@ python scripts/import_people_to_sso.py --people-json people.json \
   --keycloak-url https://<host>/sso --email-role-from sorane          # 預演
 ```
 
-## 人物顯示名稱
+## 人物姓名欄位
 
-中文模式顯示 `nameOriginal`，英文模式顯示 `codeName`，缺值時退回 `name`（前端 `src/scripts/palais/personName.ts`）。兩欄用途不同，都保留；`firstName`／`lastName` 只供建立登入帳號。
+| 欄位 | 內容 |
+|---|---|
+| `firstName`／`lastName` | 原文的名與姓，中文模式顯示（中日文姓在前），也用來建立登入帳號 |
+| `codeFirstName`／`codeLastName` | 羅馬字的名與姓，英文模式顯示；空白時退回原文 |
+| `title` | 稱號。`the …`、`from …` 接在名字後，其他放前面 |
+
+舊欄位 `nameOriginal`、`codeName` 已於 2026-12-07 移除（`db/people_code_name_parts.sql`）。顯示規則在前端 `src/scripts/palais/personName.ts`。
 
 ## Sheet 同步路徑與權限（2026-12-07）
 

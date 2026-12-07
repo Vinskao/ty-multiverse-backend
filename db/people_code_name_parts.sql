@@ -1,0 +1,4 @@
+-- 2026-12-07: codeName 拆成名／姓，稱號獨立一欄。可重複執行。
+ALTER TABLE people ADD COLUMN IF NOT EXISTS code_first_name VARCHAR(255);
+ALTER TABLE people ADD COLUMN IF NOT EXISTS code_last_name VARCHAR(255);
+ALTER TABLE people ADD COLUMN IF NOT EXISTS title VARCHAR(255);

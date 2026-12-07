@@ -38,8 +38,8 @@ class PeopleServiceTest {
     void setUp() {
         testPeople = new People();
         testPeople.setName("Test Character");
-        testPeople.setNameOriginal("Original Name");
-        testPeople.setCodeName("TEST001");
+        testPeople.setTitle("the Tester");
+        testPeople.setCodeFirstName("TEST001");
         testPeople.setRace("Human");
         testPeople.setAttributes("Strength");
         testPeople.setBaseAttributes("Strength,Agility");

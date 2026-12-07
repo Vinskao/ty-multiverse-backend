@@ -70,7 +70,7 @@ class PalaisSsoController {
 
     private PalaisSsoPlan plan(String token) {
         List<PalaisSsoPlan.Person> rows = people.findAll().stream()
-                .map(p -> new PalaisSsoPlan.Person(p.getName(), p.getNameOriginal(), p.getEmail(),
+                .map(p -> new PalaisSsoPlan.Person(p.getName(), p.getEmail(),
                         p.getFirstName(), p.getLastName()))
                 .toList();
         return PalaisSsoPlan.of(rows, keycloak.accounts(token));

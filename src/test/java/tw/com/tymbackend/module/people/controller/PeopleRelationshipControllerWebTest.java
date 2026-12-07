@@ -59,7 +59,7 @@ class PeopleRelationshipControllerWebTest {
     @Test
     void get_Should_BePublicAndReturnViews() throws Exception {
         when(service.relationshipsOf("A")).thenReturn(Optional.of(
-                List.of(new RelationshipView("B", "B Code", "friend", "好友", null, 0, 10, 50, 3, "manual"))));
+                List.of(new RelationshipView("B", "friend", "好友", null, 0, 10, 50, 3, "manual"))));
         mvc.perform(get("/people/relationships/A"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].name").value("B"))

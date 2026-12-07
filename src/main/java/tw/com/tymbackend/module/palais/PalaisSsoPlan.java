@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  * without one cannot have an account. Explicit name fields can also repair a legacy unsplit name.
  */
 record PalaisSsoPlan(List<Entry> create, List<Entry> rename, int existing) {
-    record Person(String name, String nameOriginal, String email, String firstName, String lastName) { }
+    record Person(String name, String email, String firstName, String lastName) { }
     record Account(String id, String username, String email, String firstName, String lastName) { }
     /** id is null for an account that does not exist yet. */
     record Entry(String id, String email, String firstName, String lastName) { }
@@ -55,7 +55,7 @@ record PalaisSsoPlan(List<Entry> create, List<Entry> rename, int existing) {
         if (!blank(person.firstName()) || !blank(person.lastName())) {
             return new String[] { clean(person.firstName()), clean(person.lastName()) };
         }
-        String full = blank(person.nameOriginal()) ? person.name().strip() : person.nameOriginal().strip();
+        String full = person.name().strip();
         String[] parts = full.split("[\\s\\u3000]+", 2);
         if (parts.length == 1) {
             return new String[] { parts[0], "" };
@@ -64,10 +64,9 @@ record PalaisSsoPlan(List<Entry> create, List<Entry> rename, int existing) {
     }
 
     private static boolean legacyUnsplit(Person person, Account account) {
-        String original = clean(person.nameOriginal());
+        String original = clean(person.lastName()) + clean(person.firstName());
         return !blank(person.firstName()) && !blank(person.lastName())
-                && original.equals(clean(account.firstName()))
-                && original.equals(person.lastName().strip() + person.firstName().strip());
+                && original.equals(clean(account.firstName()));
     }
 
     private static String clean(String value) {

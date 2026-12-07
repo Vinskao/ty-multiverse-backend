@@ -40,12 +40,13 @@ public class PeopleResponseDTO {
     /**
      * 人物原始名稱
      */
-    private String nameOriginal;
+    private String title;
     
     /**
      * 人物代號
      */
-    private String codeName;
+    private String codeFirstName;
+    private String codeLastName;
     
     /**
      * 物理力量

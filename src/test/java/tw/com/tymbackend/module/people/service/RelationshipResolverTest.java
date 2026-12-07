@@ -19,7 +19,7 @@ class RelationshipResolverTest {
     private static People person(String name, Integer armyId, Integer deptId, String faction) {
         People p = new People();
         p.setName(name);
-        p.setCodeName(name + " Code");
+        p.setCodeFirstName(name + " Code");
         p.setArmyId(armyId);
         p.setArmyName(armyId == null ? null : "army" + armyId);
         p.setDeptId(deptId);

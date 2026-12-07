@@ -32,7 +32,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "people")
 @JsonPropertyOrder({
-    "nameOriginal", "codeName", "name", "physicPower", "magicPower", "utilityPower",
+    "codeFirstName", "codeLastName", "title", "name", "physicPower", "magicPower", "utilityPower",
     "dob", "race", "attributes", "gender", "assSize", "boobsSize", "heightCm", "weightKg",
     "profession", "combat", "favoriteFoods", "job", "physics", "knownAs", "personality",
     "interest", "likes", "dislikes", "concubine", "faction", "armyId", "armyName",
@@ -45,8 +45,14 @@ public class People {
      * 人物原始名稱
      * <p>儲存人物的原始或真實姓名</p>
      */
-    @Column(name = "name_original", columnDefinition = "VARCHAR(255)")
-    private String nameOriginal;
+    @Column(name = "code_first_name", columnDefinition = "VARCHAR(255)")
+    private String codeFirstName;
+
+    @Column(name = "code_last_name", columnDefinition = "VARCHAR(255)")
+    private String codeLastName;
+
+    @Column(name = "title", columnDefinition = "VARCHAR(255)")
+    private String title;
 
     @Column(name = "first_name", length = 255)
     private String firstName;
@@ -58,9 +64,6 @@ public class People {
      * 人物代號
      * <p>用於識別人物的代號或暱稱</p>
      */
-    @Column(name = "code_name", columnDefinition = "VARCHAR(255)")
-    private String codeName;
-
     /**
      * 人物名稱（主鍵）
      * <p>作為實體的唯一識別符</p>
@@ -374,7 +377,7 @@ public class People {
                 Objects.equals(baseAttributes, people.baseAttributes) &&
                 Objects.equals(bonusAttributes, people.bonusAttributes) &&
                 Objects.equals(stateAttributes, people.stateAttributes) &&
-                Objects.equals(nameOriginal, people.nameOriginal) &&
+                Objects.equals(title, people.title) &&
                 Objects.equals(embedding, people.embedding) &&
                 Objects.equals(createdAt, people.createdAt) &&
                 Objects.equals(updatedAt, people.updatedAt);
@@ -387,7 +390,7 @@ public class People {
      */
     @Override
     public int hashCode() {
-        return Objects.hash(name, baseAttributes, bonusAttributes, stateAttributes, nameOriginal, 
+        return Objects.hash(name, baseAttributes, bonusAttributes, stateAttributes, title, 
                           embedding, createdAt, updatedAt);
     }
 
@@ -403,7 +406,7 @@ public class People {
                 ", baseAttributes='" + baseAttributes + '\'' +
                 ", bonusAttributes='" + bonusAttributes + '\'' +
                 ", stateAttributes='" + stateAttributes + '\'' +
-                ", nameOriginal='" + nameOriginal + '\'' +
+                ", title='" + title + '\'' +
                 ", embedding='" + embedding + '\'' +
                 ", createdAt='" + createdAt + '\'' +
                 ", updatedAt='" + updatedAt + '\'' +
