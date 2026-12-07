@@ -76,3 +76,20 @@ Follow-ups this inventory found:
 - `merge-videos` has no authentication at all, for anyone; it predates this feature and is not a Checker matter.
 - The pages themselves are only hidden by `NavScript` (redirect to `/account-settings`); the data is protected by the APIs above, so the table is the real boundary. Re-run this inventory whenever a Palais module gains an API call.
 - The pending-request vote count shown in the UI counts every APPROVE not yet marked invalid, so a revoked Checker's vote is still displayed until the next decision recounts it. The decision itself recounts against live roles.
+
+## 人員帳號同步（2026-12-07）
+
+皇宮頁的擁有者按鈕：替 people 資料表中有 email 的人建立登入帳號。
+
+```mermaid
+flowchart LR
+  P[/palais 按鈕/] -->|GET 預覽| C[PalaisSsoController]
+  P -->|確認後 POST| C
+  C --> DB[(people)]
+  C -->|服務帳號| K[Keycloak PeopleSystem]
+```
+
+- 只限帶 `manage-users` 的 Keycloak JWT；內部機器令牌拒絕。
+- realm 以 email 當登入名，沒有 email 的人不建。已有帳號的跳過；只在姓與名都空白時補上姓名。
+- 新帳號沒有角色與密碼，首次登入設定密碼與 TOTP。
+- 開發方法：判定寫成純函式 `PalaisSsoPlan` 先測；沿用 Palais 的服務帳號，不新增密鑰。

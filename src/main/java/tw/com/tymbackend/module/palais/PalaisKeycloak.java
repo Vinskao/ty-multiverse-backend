@@ -110,4 +110,42 @@ class PalaisKeycloak {
             throw new IllegalStateException("Keycloak role change was not confirmed");
         }
     }
+
+    List<PalaisSsoPlan.Account> accounts(String token) {
+        var all = new java.util.ArrayList<PalaisSsoPlan.Account>();
+        for (int first = 0; ; first += 200) {
+            JsonNode page = client.get().uri("/admin/realms/{realm}/users?first={first}&max=200", realm, first)
+                    .headers(headers -> headers.setBearerAuth(token)).retrieve().body(JsonNode.class);
+            if (page == null || !page.isArray()) {
+                throw new IllegalStateException("Invalid Keycloak user response");
+            }
+            for (JsonNode user : page) {
+                all.add(new PalaisSsoPlan.Account(user.path("id").asText(), user.path("username").asText(),
+                        user.path("email").asText(), user.path("firstName").asText(), user.path("lastName").asText()));
+            }
+            if (page.size() < 200) {
+                return all;
+            }
+        }
+    }
+
+    /** No password and no roles: the person sets a password and TOTP at the first sign-in. */
+    void createUser(String token, PalaisSsoPlan.Entry entry) {
+        var user = java.util.Map.of("username", entry.email(), "email", entry.email(), "enabled", true,
+                "emailVerified", false, "firstName", entry.firstName(), "lastName", entry.lastName(),
+                "requiredActions", List.of("UPDATE_PASSWORD", "CONFIGURE_TOTP"));
+        client.post().uri("/admin/realms/{realm}/users", realm).headers(headers -> headers.setBearerAuth(token))
+                .contentType(MediaType.APPLICATION_JSON).body(user).retrieve().toBodilessEntity();
+    }
+
+    /** Sends the whole stored account back, so a partial update cannot clear other fields. */
+    void setName(String token, PalaisSsoPlan.Entry entry) {
+        if (!(account(token, entry.id()) instanceof com.fasterxml.jackson.databind.node.ObjectNode user)) {
+            return;
+        }
+        user.put("firstName", entry.firstName()).put("lastName", entry.lastName());
+        client.put().uri("/admin/realms/{realm}/users/{user}", realm, entry.id())
+                .headers(headers -> headers.setBearerAuth(token))
+                .contentType(MediaType.APPLICATION_JSON).body(user).retrieve().toBodilessEntity();
+    }
 }
