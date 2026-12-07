@@ -48,6 +48,12 @@ public class People {
     @Column(name = "name_original", columnDefinition = "VARCHAR(255)")
     private String nameOriginal;
 
+    @Column(name = "first_name", length = 255)
+    private String firstName;
+
+    @Column(name = "last_name", length = 255)
+    private String lastName;
+
     /**
      * 人物代號
      * <p>用於識別人物的代號或暱稱</p>

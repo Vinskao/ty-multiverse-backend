@@ -247,6 +247,8 @@ public class PeopleService {
      */
     private void updatePeopleFields(People existing, People updated) {
         if (updated.getNameOriginal() != null) existing.setNameOriginal(updated.getNameOriginal());
+        if (updated.getFirstName() != null) existing.setFirstName(updated.getFirstName());
+        if (updated.getLastName() != null) existing.setLastName(updated.getLastName());
         if (updated.getCodeName() != null) existing.setCodeName(updated.getCodeName());
         if (updated.getPhysicPower() != null) existing.setPhysicPower(updated.getPhysicPower());
         if (updated.getMagicPower() != null) existing.setMagicPower(updated.getMagicPower());

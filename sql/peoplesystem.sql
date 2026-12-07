@@ -4,6 +4,8 @@ CREATE EXTENSION IF NOT EXISTS vector;
 -- People table with single embedding field
 CREATE TABLE people (
     name_original VARCHAR(255),
+    first_name VARCHAR(255),
+    last_name VARCHAR(255),
     code_name VARCHAR(255),
     name VARCHAR(255) PRIMARY KEY,
     physic_power INT,

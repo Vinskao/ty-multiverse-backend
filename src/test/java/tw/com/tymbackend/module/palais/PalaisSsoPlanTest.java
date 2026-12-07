@@ -6,8 +6,24 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PalaisSsoPlanTest {
+    @Test
+    void splitsUnspacedChineseNamesAndRepairsThePreviousBackfill() {
+        var plan = PalaisSsoPlan.of(List.of(
+                new PalaisSsoPlan.Person("A", "王琳瑩", "a@example.com", "琳瑩", "王"),
+                new PalaisSsoPlan.Person("B", "陳怡伶", "b@example.com", "怡伶", "陳"),
+                new PalaisSsoPlan.Person("C", "李小明", "c@example.com", "小明", "李"),
+                person("D", "佐藤花子", "d@example.com")),
+                List.of(
+                        new PalaisSsoPlan.Account("1", "a@example.com", null, "王琳瑩", null),
+                        new PalaisSsoPlan.Account("3", "c@example.com", null, "Custom", null),
+                        new PalaisSsoPlan.Account("4", "d@example.com", null, "佐藤花子", null)));
+
+        assertEquals(List.of(new PalaisSsoPlan.Entry("1", "a@example.com", "琳瑩", "王")), plan.rename());
+        assertEquals(List.of(new PalaisSsoPlan.Entry(null, "b@example.com", "怡伶", "陳")), plan.create());
+    }
+
     private static PalaisSsoPlan.Person person(String name, String original, String email) {
-        return new PalaisSsoPlan.Person(name, original, email);
+        return new PalaisSsoPlan.Person(name, original, email, null, null);
     }
 
     @Test

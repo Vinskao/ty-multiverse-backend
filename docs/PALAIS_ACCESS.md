@@ -83,13 +83,20 @@ Follow-ups this inventory found:
 
 ```mermaid
 flowchart LR
+  S["memberMain · firstName / lastName"] -->|"以 name 更新 /people/update"| R["PeopleService 或 people-update consumer"]
+  R --> DB[(people)]
   P[/palais 按鈕/] -->|GET 預覽| C[PalaisSsoController]
   P -->|確認後 POST| C
-  C --> DB[(people)]
+  C --> DB
   C -->|服務帳號| K[Keycloak PeopleSystem]
 ```
 
 - 只限帶 `manage-users` 的 Keycloak JWT；內部機器令牌拒絕。
-- realm 以 email 當登入名，沒有 email 的人不建。已有帳號的跳過；只在姓與名都空白時補上姓名。
+- realm 以 email 當登入名，沒有 email 的人不建。姓名優先讀 `first_name` 和 `last_name`。兩欄都空時沿用 `name_original` 的拆法。
+- 既有帳號姓與名都空白時可補。若名等於未拆的原名、姓為空白，而且明確的姓加名與原名完全一致，預覽也會列出修正。已拆好的姓名保留。
 - 新帳號沒有角色與密碼，首次登入設定密碼與 TOTP。
-- 開發方法：判定寫成純函式 `PalaisSsoPlan` 先測；沿用 Palais 的服務帳號，不新增密鑰。
+### 開發方法（2026-12-07）
+
+1. 保留 `nameOriginal`，在 `memberMain` 最後加 `firstName`（名）和 `lastName`（姓）。只有拆法已確認的列才填，複姓與日文姓名可以直接指定。
+2. 先套用 `db/people_name_parts.sql`，再發布 backend 與 Rust consumer。同步 payload 使用 `name` 作為主鍵，帶上有設定的 `firstName` 和 `lastName`。請求省略欄位時保留資料庫的值。
+3. 先用 `PalaisSsoPlanTest` 重現整串姓名留在名欄的情況，再檢查預覽和建立清單。沿用 Palais 的服務帳號。部署後從皇宮頁核對預覽，再確認寫入結果。
