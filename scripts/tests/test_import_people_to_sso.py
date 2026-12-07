@@ -72,6 +72,29 @@ class PlanTest(unittest.TestCase):
         self.assertTrue(any("duplicate" in w for w in plan.warnings))
 
 
+class ExistingEmailTest(unittest.TestCase):
+    def test_skips_a_person_whose_email_already_belongs_to_an_account(self):
+        plan = sso.plan([row("Wavo", "W@example.com"), row("Xica")], existing={"someone"},
+                        existing_emails={"w@example.com": "someone"})
+        self.assertEqual([u["username"] for u in plan.create], ["xica"])
+        self.assertEqual(plan.skipped_email, ["wavo: email already used by account someone"])
+
+
+class SessionTest(unittest.TestCase):
+    def test_logs_in_once_and_refreshes_before_the_token_expires(self):
+        now, calls = [0.0], []
+
+        def post(form):
+            calls.append(form["grant_type"])
+            return {"access_token": f"t{len(calls)}", "refresh_token": "r", "expires_in": 60}
+
+        token = sso.Session(post, "wavo", "pw", "123456", clock=lambda: now[0])
+        self.assertEqual((token(), token()), ("t1", "t1"))
+        now[0] = 50
+        self.assertEqual(token(), "t2")
+        self.assertEqual(calls, ["password", "refresh_token"])
+
+
 class TemplateRolesTest(unittest.TestCase):
     def test_drops_realm_default_roles(self):
         roles = [{"name": "default-roles-peoplesystem"}, {"name": "offline_access"},

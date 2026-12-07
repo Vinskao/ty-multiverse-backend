@@ -12,10 +12,12 @@ objects with "name" and optional "email". Username = lowercased name. New users 
 roles: they must set a password and TOTP at first login. Keep the admin token out of Git and shell history.
 """
 import argparse
+import getpass
 import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -54,10 +56,13 @@ class Plan:
     create: list = field(default_factory=list)
     skipped_existing: list = field(default_factory=list)
     skipped_invalid: list = field(default_factory=list)
+    skipped_email: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
 
 
-def plan(rows, existing):
+def plan(rows, existing, existing_emails=None):
+    """existing_emails: {lowercased email: username} of current accounts; such a person is not given a second one."""
+    existing_emails = existing_emails or {}
     result = Plan()
     taken = {e.lower() for e in existing}
     seen_emails = set()
@@ -76,6 +81,10 @@ def plan(rows, existing):
             else:
                 result.skipped_invalid.append(f"{name!r}: collides with another person's username")
             continue
+        owner = existing_emails.get((r.get("email") or "").strip().lower())
+        if owner:
+            result.skipped_email.append(f"{username}: email already used by account {owner}")
+            continue
         user = {"username": username, "enabled": True, "emailVerified": False,
                 "requiredActions": list(REQUIRED_ACTIONS)}
         email = (r.get("email") or "").strip()
@@ -92,21 +101,58 @@ def plan(rows, existing):
     return result
 
 
+class Session:
+    """A token that renews itself: admin access tokens often last 60 seconds, shorter than a batch import."""
+
+    def __init__(self, post, username, password, totp, clock=time.monotonic):
+        self._post, self._clock = post, clock
+        self._take({"grant_type": "password", "username": username, "password": password,
+                    **({"totp": totp} if totp else {})})
+
+    def _take(self, form):
+        reply = self._post({"client_id": "admin-cli", **form})
+        self._access, self._refresh = reply["access_token"], reply["refresh_token"]
+        self._renew_at = self._clock() + reply["expires_in"] * 0.7
+
+    def __call__(self):
+        if self._clock() >= self._renew_at:
+            self._take({"grant_type": "refresh_token", "refresh_token": self._refresh})
+        return self._access
+
+
+def _token_endpoint(base):
+    def post(form):
+        req = urllib.request.Request(f"{base}/realms/master/protocol/openid-connect/token", method="POST",
+                                     data=urllib.parse.urlencode(form).encode())
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return json.loads(resp.read())
+        except urllib.error.HTTPError as e:
+            sys.exit(f"login failed: HTTP {e.code} {e.read()[:200]!r}")
+    return post
+
+
+def _bearer(token):
+    return f"Bearer {token() if callable(token) else token}"
+
+
 def _request(url, token, method="GET", body=None):
     req = urllib.request.Request(url, method=method, data=None if body is None else json.dumps(body).encode(),
-                                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+                                 headers={"Authorization": _bearer(token), "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=30) as resp:
         return resp.status, resp.read()
 
 
-def existing_usernames(base, realm, token):
-    names, first = set(), 0
+def existing_users(base, realm, token):
+    """(usernames, {email: username}) of every account in the realm."""
+    names, emails, first = set(), {}, 0
     while True:
         _, raw = _request(f"{base}/admin/realms/{realm}/users?first={first}&max=200&briefRepresentation=true", token)
         page = json.loads(raw)
         names.update(u["username"] for u in page)
+        emails.update({u["email"].lower(): u["username"] for u in page if u.get("email")})
         if len(page) < 200:
-            return names
+            return names, emails
         first += 200
 
 
@@ -144,14 +190,21 @@ def main(argv=None):
     ap.add_argument("--allow-privileged", action="store_true",
                     help="allow copying admin/manage-style roles from the template user")
     ap.add_argument("--apply", action="store_true", help="really create the users (default: preview only)")
+    ap.add_argument("--login", metavar="ADMIN",
+                    help="log in as this master-realm admin (asks for password and TOTP) instead of using the token variable")
     args = ap.parse_args(argv)
 
     token = os.environ.get("KEYCLOAK_ADMIN_TOKEN", "")
-    existing = set()
+    existing, existing_emails = set(), {}
+    if args.login:
+        if not args.keycloak_url:
+            sys.exit("--login needs --keycloak-url")
+        token = Session(_token_endpoint(args.keycloak_url.rstrip("/")), args.login,
+                        getpass.getpass("Keycloak password: "), input("TOTP code: ").strip())
     if args.keycloak_url:
         if not token:
             sys.exit("KEYCLOAK_ADMIN_TOKEN is required when --keycloak-url is given")
-        existing = existing_usernames(args.keycloak_url.rstrip("/"), args.realm, token)
+        existing, existing_emails = existing_users(args.keycloak_url.rstrip("/"), args.realm, token)
     elif args.apply:
         sys.exit("--apply needs --keycloak-url and KEYCLOAK_ADMIN_TOKEN")
 
@@ -164,17 +217,20 @@ def main(argv=None):
         print(f"template {args.email_role_from}: roles={[r['name'] for r in template.roles]} "
               f"groups={[g.get('path', g.get('name')) for g in template.groups]}")
 
-    p = plan(load_people(args.people_json), existing)
+    p = plan(load_people(args.people_json), existing, existing_emails)
     with_email = [u["username"] for u in p.create if "email" in u]
     print(f"to create: {len(p.create)} (with email: {len(with_email)})  "
-          f"already exist: {len(p.skipped_existing)}  skipped: {len(p.skipped_invalid)}")
-    for label, items in (("skipped", p.skipped_invalid), ("warning", p.warnings)):
+          f"already exist: {len(p.skipped_existing)}  email taken: {len(p.skipped_email)}  skipped: {len(p.skipped_invalid)}")
+    for label, items in (("email taken", p.skipped_email), ("skipped", p.skipped_invalid), ("warning", p.warnings)):
         for item in items:
             print(f"  {label}: {item}")
     for u in p.create:
         print(f"  + {u['username']}" + (f"  <{u['email']}>" if "email" in u else ""))
     if not args.apply:
         print("preview only; nothing was created. Re-run with --apply to create.")
+        return 0
+    if args.login and input(f"Type yes to create {len(p.create)} users: ").strip() != "yes":
+        print("cancelled; nothing was created.")
         return 0
 
     base = args.keycloak_url.rstrip("/")
@@ -184,7 +240,7 @@ def main(argv=None):
             realm = urllib.parse.quote(args.realm)
             req = urllib.request.Request(f"{base}/admin/realms/{realm}/users", method="POST",
                                          data=json.dumps(u).encode(),
-                                         headers={"Authorization": f"Bearer {token}",
+                                         headers={"Authorization": _bearer(token),
                                                   "Content-Type": "application/json"})
             with urllib.request.urlopen(req, timeout=30) as resp:
                 user_id = resp.headers["Location"].rsplit("/", 1)[-1]
