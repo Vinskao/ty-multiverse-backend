@@ -129,11 +129,6 @@ public class PeopleResponseDTO {
     private String physics;
     
     /**
-     * 別名
-     */
-    private String knownAs;
-    
-    /**
      * 個性
      */
     private String personality;
@@ -227,4 +222,4 @@ public class PeopleResponseDTO {
      * 更新時間
      */
     private LocalDateTime updatedAt;
-} 
+}
