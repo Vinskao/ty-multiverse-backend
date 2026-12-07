@@ -200,6 +200,35 @@ class SecurityRulesWebTest {
         assertThat(call(method, path, body, user(), null)).isEqualTo(403);
     }
 
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor sheetSync() {
+        return org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt()
+                .jwt(token -> token.claim("azp", "people-sheet-sync"));
+    }
+
+    static Stream<Arguments> openToSheetSync() {
+        return Stream.of(ep("POST", "/people/insert-multiple"), ep("POST", "/weapons/insert-multiple"));
+    }
+
+    /** The Google Sheet's service account may bulk upsert people and weapons without holding manage-users. */
+    @ParameterizedTest(name = "sheet sync {0} {1} -> not 401/403")
+    @MethodSource("openToSheetSync")
+    void sheetSync_Should_BeAllowed_On_BulkUpsert(String method, String path, String body) throws Exception {
+        assertThat(call(method, path, body, sheetSync(), null)).isNotIn(401, 403);
+    }
+
+    static Stream<Arguments> closedToSheetSync() {
+        return Stream.of(ep("POST", "/people/insert"), ep("POST", "/people/update"), ep("POST", "/people/delete-all"),
+                ep("DELETE", "/weapons/delete-all"), ep("DELETE", "/weapons/Sword"),
+                ep("PUT", "/people/relationships"), ep("POST", "/people/relationships/scores/increment"),
+                ep("POST", "/gallery/save"));
+    }
+
+    @ParameterizedTest(name = "sheet sync {0} {1} -> 403")
+    @MethodSource("closedToSheetSync")
+    void sheetSync_Should_Return403_Elsewhere(String method, String path, String body) throws Exception {
+        assertThat(call(method, path, body, sheetSync(), null)).isEqualTo(403);
+    }
+
     /** Anything the matrix does not name falls to the default rule, which is now owner-only (it used to be "any login"). */
     static Stream<Arguments> ownerOnlyByDefault() {
         return Stream.of(

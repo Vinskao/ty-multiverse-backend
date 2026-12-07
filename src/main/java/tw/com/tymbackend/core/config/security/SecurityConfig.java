@@ -83,6 +83,14 @@ public class SecurityConfig {
     @Value("${internal.write-token:}")
     private String internalWriteToken;
 
+    private static final String SHEET_SYNC_CLIENT = "people-sheet-sync";
+
+    private static boolean isAdminOrSheetSync(org.springframework.security.core.Authentication authentication) {
+        return authentication.getAuthorities().stream().anyMatch(a -> "ROLE_manage-users".equals(a.getAuthority()))
+                || (authentication instanceof org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken jwt
+                        && SHEET_SYNC_CLIENT.equals(jwt.getToken().getClaimAsString("azp")));
+    }
+
     /**
      * 全局 Security Filter Chain 配置
      *
@@ -187,6 +195,11 @@ public class SecurityConfig {
                 // InternalWriteTokenFilter 會在帶有效 X-Internal-Token 時注入身分，
                 // 否則由 oauth2ResourceServer 驗證瀏覽器帶來的 Keycloak JWT。
                 // ========================================
+                // Google Sheet 同步帳號只能做這兩個批次 upsert，不給 manage-users（需排在下方通則之前）
+                .requestMatchers(HttpMethod.POST, "/people/insert-multiple", "/weapons/insert-multiple")
+                .access((authentication, context) -> new org.springframework.security.authorization.AuthorizationDecision(
+                        isAdminOrSheetSync(authentication.get())))
+
                 // People - 修改端点（查询端点已在上方放行）
                 .requestMatchers(HttpMethod.POST, "/people/insert").hasRole("manage-users") // People 创建
                 .requestMatchers(HttpMethod.POST, "/people/insert-multiple").hasRole("manage-users") // People 批量创建
