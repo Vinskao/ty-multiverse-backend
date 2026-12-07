@@ -72,3 +72,17 @@ python scripts/import_people_to_sso.py --people-json people.json \
 ## 人物顯示名稱
 
 中文模式顯示 `nameOriginal`，英文模式顯示 `codeName`，缺值時退回 `name`（前端 `src/scripts/palais/personName.ts`）。兩欄用途不同，都保留；`firstName`／`lastName` 只供建立登入帳號。
+
+## Sheet 同步路徑與權限（2026-12-07）
+
+```mermaid
+flowchart LR
+  S["Apps Script · syncPeople / syncWeapons"] -->|"client people-sheet-sync"| G["Gateway · People DTO"]
+  G --> B["Backend · insert-multiple"]
+  B -->|"RabbitMQ（時間是陣列）"| C["Rust consumer"]
+  C --> D["people / weapon"]
+```
+
+- 同步帳號只准 `POST /people/insert-multiple` 與 `/weapons/insert-multiple`，沒有 `manage-users`（`SecurityConfig`，測試 `SecurityRulesWebTest`）。
+- **新增人物欄位時，Gateway 的 `dto/People.java` 也要加。** Gateway 缺欄位會默默丟掉，批次 upsert 再把資料庫該欄清空（`firstName`／`lastName` 發生過）。同步後要查資料庫的值，HTTP 200 不代表欄位有寫入。
+- Backend 發到 RabbitMQ 的 `LocalDateTime` 是 Jackson 陣列，consumer 必須讀得懂。
