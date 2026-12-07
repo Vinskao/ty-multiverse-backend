@@ -68,3 +68,7 @@ PeopleSystem 的 `relationship` 分頁繼續供應固定關係。Apps Script 保
 python scripts/import_people_to_sso.py --people-json people.json \
   --keycloak-url https://<host>/sso --email-role-from sorane          # 預演
 ```
+
+## 人物顯示名稱
+
+中文模式顯示 `nameOriginal`，英文模式顯示 `codeName`，缺值時退回 `name`（前端 `src/scripts/palais/personName.ts`）。兩欄用途不同，都保留；`firstName`／`lastName` 只供建立登入帳號。
