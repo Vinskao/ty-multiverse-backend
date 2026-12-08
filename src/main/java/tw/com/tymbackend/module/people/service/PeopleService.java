@@ -279,9 +279,7 @@ public class PeopleService {
         if (updated.getDeptName() != null) existing.setDeptName(updated.getDeptName());
         if (updated.getOriginArmyId() != null) existing.setOriginArmyId(updated.getOriginArmyId());
         if (updated.getOriginArmyName() != null) existing.setOriginArmyName(updated.getOriginArmyName());
-        if (updated.getGaveBirth() != null) existing.setGaveBirth(updated.getGaveBirth());
         if (updated.getEmail() != null) existing.setEmail(updated.getEmail());
-        if (updated.getAge() != null) existing.setAge(updated.getAge());
         if (updated.getProxy() != null) existing.setProxy(updated.getProxy());
         if (updated.getBaseAttributes() != null) existing.setBaseAttributes(updated.getBaseAttributes());
         if (updated.getBonusAttributes() != null) existing.setBonusAttributes(updated.getBonusAttributes());

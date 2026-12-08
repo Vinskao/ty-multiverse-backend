@@ -189,19 +189,9 @@ public class PeopleResponseDTO {
     private String originArmyName;
     
     /**
-     * 是否生育
-     */
-    private boolean gaveBirth;
-    
-    /**
      * 電子郵件
      */
     private String email;
-    
-    /**
-     * 年齡
-     */
-    private int age;
     
     /**
      * 代理

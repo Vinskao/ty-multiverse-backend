@@ -37,9 +37,7 @@ CREATE TABLE people (
     dept_name VARCHAR(255),
     origin_army_id INT,
     origin_army_name VARCHAR(255),
-    gave_birth BOOLEAN,
     email VARCHAR(255),
-    age INT,
     proxy VARCHAR(255),
     version INT NOT NULL DEFAULT 0, -- Added the missing version column
     -- Single embedding field for all search

@@ -37,7 +37,7 @@ import lombok.NoArgsConstructor;
     "dob", "race", "attributes", "gender", "assSize", "boobsSize", "heightCm", "weightKg",
     "profession", "combat", "favoriteFoods", "job", "physics", "personality",
     "interest", "likes", "dislikes", "concubine", "faction", "armyId", "armyName",
-    "deptId", "deptName", "originArmyId", "originArmyName", "gaveBirth", "email", "age",
+    "deptId", "deptName", "originArmyId", "originArmyName", "email",
     "proxy", "baseAttributes", "bonusAttributes", "stateAttributes"
 })
 public class People {
@@ -276,25 +276,11 @@ public class People {
     private String originArmyName;
 
     /**
-     * 是否生育
-     * <p>標示人物是否已經生育</p>
-     */
-    @Column(name = "gave_birth", columnDefinition = "BOOLEAN")
-    private Boolean gaveBirth;
-
-    /**
      * 電子郵件
      * <p>人物的電子郵件地址</p>
      */
     @Column(name = "email", columnDefinition = "VARCHAR(255)")
     private String email;
-
-    /**
-     * 年齡
-     * <p>人物的年齡</p>
-     */
-    @Column(name = "age", columnDefinition = "INT")
-    private Integer age;
 
     /**
      * 代理
