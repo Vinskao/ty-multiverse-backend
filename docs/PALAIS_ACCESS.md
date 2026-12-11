@@ -118,3 +118,22 @@ flowchart LR
 2. 先執行 `db/people_title_backfill.sql`，再部署後端、Gateway 與 Rust consumer。舊輸入的 `knownAs` 仍可讀取以兼容舊客戶端和佇列訊息，輸出使用 `title`。
 3. 在所有仍會查 `known_as` 的服務換版後，才執行 `db/people_title_drop_legacy.sql`。保留試算表備份供查詢舊值。
 4. 用 `mvn test` 跑後端的 `PeopleTitleTest` 與 Gateway 的 `PeopleTest`，用 `cargo test --locked` 跑 consumer 的舊訊息相容測試。
+
+## PeopleSystem trait 同步
+
+```mermaid
+flowchart LR
+  S["memberMain 的 trait 表頭"] --> A["People.gs 驗證兩種值"]
+  A --> G["Gateway → Backend"]
+  G --> R["RabbitMQ → Rust consumer"]
+  G --> J["Backend 同步寫入"]
+  R --> P["PostgreSQL people.trait"]
+  J --> P
+```
+
+### 開發方法
+
+1. Apps Script 依表頭位置讀值，送出 `dominant` 或 `submissive`，空格省略，其他值在送出整批前回報。沿用既有 Apps Script properties 的 `PEOPLE_SYNC_CLIENT_ID` 與 `PEOPLE_SYNC_CLIENT_SECRET`。
+2. 先執行 `db/people_trait.sql`，舊資料可維持 NULL。先以人物主鍵比對試算表與資料庫筆數，再於單一交易回填有差異的 trait。
+3. Gateway、Backend 和 Rust consumer 部署完成後，更新 `people-statistics` 的 `People.gs`。手動執行一次 `syncPeople`，以 DB 比對為驗收。HTTP 202 只表示排隊。既有定時觸發器沿用。
+4. 應用程式的公開人物查詢維持既有欄位。回歸測試使用 `mvn test`、`cargo +1.88.0 test --locked` 和 `node --test apps-script/People.test.cjs`。

@@ -3,6 +3,7 @@ package tw.com.tymbackend.module.people.domain.vo;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import jakarta.persistence.Column;
@@ -35,7 +36,7 @@ import lombok.NoArgsConstructor;
 @JsonPropertyOrder({
     "codeFirstName", "codeLastName", "title", "name", "physicPower", "magicPower", "utilityPower",
     "dob", "race", "attributes", "gender", "assSize", "boobsSize", "heightCm", "weightKg",
-    "profession", "combat", "favoriteFoods", "job", "physics", "personality",
+    "profession", "combat", "favoriteFoods", "job", "trait", "physics", "personality",
     "interest", "likes", "dislikes", "concubine", "faction", "armyId", "armyName",
     "deptId", "deptName", "originArmyId", "originArmyName", "email",
     "proxy", "baseAttributes", "bonusAttributes", "stateAttributes"
@@ -177,6 +178,10 @@ public class People {
      */
     @Column(name = "job", columnDefinition = "VARCHAR(255)")
     private String job;
+
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @Column(name = "trait", length = 11)
+    private String trait;
 
     /**
      * 物理特性

@@ -1,5 +1,7 @@
 package tw.com.tymbackend.core.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
@@ -8,6 +10,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import tw.com.tymbackend.core.config.RabbitMQConfig;
 import tw.com.tymbackend.core.message.AsyncMessageDTO;
+import tw.com.tymbackend.module.people.domain.vo.People;
 import jakarta.annotation.PostConstruct;
 
 import java.util.List;
@@ -34,6 +37,9 @@ public class AsyncMessageService {
 
     @Autowired(required = false)
     private RabbitTemplate rabbitTemplate;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @PostConstruct
     public void init() {
@@ -164,14 +170,14 @@ public class AsyncMessageService {
      * @param people 要新增的角色數據
      * @return 請求ID
      */
-    public String sendPeopleInsertRequest(Object people) {
+    public String sendPeopleInsertRequest(People people) {
         String requestId = UUID.randomUUID().toString();
 
         AsyncMessageDTO message = new AsyncMessageDTO(
                 requestId,
                 "/tymb/people/insert",
                 "POST",
-                people);
+                peopleWritePayload(people));
 
         sendMessage(RabbitMQConfig.PEOPLE_INSERT_QUEUE, message);
 
@@ -186,14 +192,14 @@ public class AsyncMessageService {
      * @param people 要更新的角色數據
      * @return 請求ID
      */
-    public String sendPeopleUpdateRequest(Object people) {
+    public String sendPeopleUpdateRequest(People people) {
         String requestId = UUID.randomUUID().toString();
 
         AsyncMessageDTO message = new AsyncMessageDTO(
                 requestId,
                 "/tymb/people/update",
                 "POST",
-                people);
+                peopleWritePayload(people));
 
         sendMessage(RabbitMQConfig.PEOPLE_UPDATE_QUEUE, message);
 
@@ -208,21 +214,28 @@ public class AsyncMessageService {
      * @param peopleList 要新增的角色列表
      * @return 請求ID
      */
-    public String sendPeopleInsertMultipleRequest(Object peopleList) {
+    public String sendPeopleInsertMultipleRequest(List<People> peopleList) {
         String requestId = UUID.randomUUID().toString();
 
         AsyncMessageDTO message = new AsyncMessageDTO(
                 requestId,
                 "/tymb/people/insert-multiple",
                 "POST",
-                peopleList);
+                peopleList.stream().map(this::peopleWritePayload).toList());
 
         sendMessage(RabbitMQConfig.PEOPLE_INSERT_MULTIPLE_QUEUE, message);
 
         logger.info("發送批量新增角色請求到 RabbitMQ: requestId={}, count={}", requestId,
-                peopleList instanceof List ? ((List<?>) peopleList).size() : "unknown");
+                peopleList.size());
 
         return requestId;
+    }
+
+    private ObjectNode peopleWritePayload(People person) {
+        if (person == null) return null;
+        ObjectNode payload = objectMapper.valueToTree(person);
+        if (person.getTrait() != null) payload.put("trait", person.getTrait());
+        return payload;
     }
 
     public String sendPeopleDeleteAllRequest() {

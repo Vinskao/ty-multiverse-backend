@@ -246,6 +246,7 @@ public class PeopleService {
      * @param updated 包含更新數據的實體
      */
     private void updatePeopleFields(People existing, People updated) {
+        if (updated.getTrait() != null) existing.setTrait(updated.getTrait());
         if (updated.getTitle() != null) existing.setTitle(updated.getTitle());
         if (updated.getFirstName() != null) existing.setFirstName(updated.getFirstName());
         if (updated.getLastName() != null) existing.setLastName(updated.getLastName());
