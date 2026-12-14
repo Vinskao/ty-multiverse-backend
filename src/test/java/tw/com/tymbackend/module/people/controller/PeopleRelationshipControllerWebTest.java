@@ -18,7 +18,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
@@ -39,7 +39,7 @@ class PeopleRelationshipControllerWebTest {
     private static final String BODY = "{\"person\":\"A\",\"other\":\"B\",\"kind\":\"friend\",\"label\":\"好友\",\"lust\":0,\"love\":10,\"friendship\":50}";
 
     @Autowired MockMvc mvc;
-    @MockBean PeopleRelationshipService service;
+    @MockitoBean PeopleRelationshipService service;
 
     @Test
     void increment_Should_RequireManageUsers() throws Exception {
