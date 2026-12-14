@@ -4,7 +4,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.15</version>
+        <version>3.5.16</version>
         <relativePath /> <!-- lookup parent from repository -->
     </parent>
 
@@ -18,7 +18,7 @@
     <properties>
         <java.version>21</java.version>
         <oci.sdk.version>3.46.1</oci.sdk.version>
-        <postgresql.version>42.7.14</postgresql.version>
+        <postgresql.version>42.7.15</postgresql.version>
         <commons-pool2.version>2.13.1</commons-pool2.version>
         <lombok.version>1.18.48</lombok.version>
         <env>local</env>
