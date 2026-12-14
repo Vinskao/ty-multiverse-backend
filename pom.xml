@@ -197,12 +197,6 @@
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-pool2</artifactId>
         </dependency>
-        <!-- keep spring-retry single declaration -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-aop</artifactId>
-        </dependency>
-        
         <!-- Spring Retry for optimistic locking -->
         <dependency>
             <groupId>org.springframework.retry</groupId>
