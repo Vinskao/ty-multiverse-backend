@@ -38,16 +38,24 @@
 flowchart LR
     Client["Frontend / Gateway"] -->|"REST /tymb"| Sec["SecurityConfig + InternalWriteTokenFilter"]
     Ingest["AI usage reporters"] -->|"REST /ai-usage + ingest token"| Sec
+    HealthIngest["Health data reporters"] -->|"REST /health-data + ingest token"| Sec
     Sec -->|"JWT 驗證"| KC["Keycloak"]
-    Sec --> Ctrl["Controllers: people, weapons, gallery, ckeditor, diary, learn, resources, ai-usage"]
+    Sec --> Ctrl["Controllers: people, weapons, gallery, ckeditor, diary, learn, resources, ai-usage, health-data"]
+    Sec --> Palais["Palais access + SSO sync (module/palais)"]
     Ctrl --> Svc["Module services"]
     Svc --> Repo["Repositories (JPA)"]
+    Palais --> Repo
+    Palais -->|"Admin REST API"| KC
     Repo --> PG[("PostgreSQL: primary + people")]
     Svc --> Redis[("Redis: cache + session")]
     Svc -->|"RabbitTemplate"| MQ["RabbitMQ"]
     MQ -->|"queues: people-*, damage-calculation"| Ext["External consumer service"]
     Svc --> OCI["OCI Object Storage"]
     Sched["ScheduledTaskService / DiaryScheduleJob"] --> Svc
+    Activity["UserActivityReporter"] -->|"HTTP POST internal activity"| Maya["maya-sawa"]
+    Ctrl -->|"learn"| Activity
+    Integrity["ProductIntegrityJob (module/integrity)"] -->|"HTTP GET market macro"| Maya
+    Integrity -->|"alerts"| TG["Telegram"]
     WS["WebSocket metrics"] --> Client
 ```
 
