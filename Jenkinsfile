@@ -89,6 +89,10 @@ pipeline {
         timestamps()
         disableConcurrentBuilds()
     }
+    parameters {
+        booleanParam(name: 'ROLLBACK_DRILL', defaultValue: false,
+            description: 'Force the post-deploy smoke test to fail, to prove the automatic rollback puts the previous image back.')
+    }
     environment {
         DOCKER_IMAGE = 'docker.io/papakao/ty-multiverse-backend'
         DOCKER_TAG = "${BUILD_NUMBER}"
@@ -402,6 +406,8 @@ EOF
                                         # last healthy pod before its replacement has been scheduled.
                                         # With a constrained cluster, that turns a failed rollout into
                                         # an avoidable service outage.
+                                        # Remember the running image so a failed smoke test can put it back.
+                                        sh scripts/rollback_previous.sh record ty-multiverse-backend ty-multiverse-backend default || true
                                         envsubst < k8s/deployment.yaml | kubectl apply -f -
                                         kubectl set image deployment/ty-multiverse-backend ty-multiverse-backend=${DOCKER_IMAGE}:${DOCKER_TAG} -n default
                                         kubectl rollout status deployment/ty-multiverse-backend -n default --timeout=15m
@@ -436,6 +442,28 @@ EOF
                 } // end container
             } // end steps
         } // end stage
+
+        stage('Smoke test production') {
+            steps {
+                container('maven') {
+                    script {
+                        if (params.ROLLBACK_DRILL) {
+                            error('Rollback drill: forcing the smoke test to fail')
+                        }
+                    }
+                    // Read-only: the public people list needs the backend, its database and JSON output to work.
+                    sh 'sh scripts/smoke_check.sh POST https://tymultiverse.cc/tymg/people/get-all 200 armyId'
+                }
+            }
+            post {
+                failure {
+                    // The new version is live but broken: put the previous image back. The build stays red.
+                    container('kubectl') {
+                        sh 'sh scripts/rollback_previous.sh restore ty-multiverse-backend ty-multiverse-backend default'
+                    }
+                }
+            }
+        }
     }
     post {
         always {
