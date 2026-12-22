@@ -241,7 +241,8 @@ public class SecurityConfig {
                 // ========================================
                 .requestMatchers(HttpMethod.GET, "/ai-usage/**").permitAll() // Public aggregate AI usage
                 .requestMatchers(HttpMethod.POST, "/ai-usage").permitAll() // Protected by AI usage ingest token
-                .requestMatchers(HttpMethod.GET, "/health-data/summary").permitAll() // Public running statistics
+                .requestMatchers(HttpMethod.GET, "/health-data/summary", "/health-data/routes", "/health-data/routes/*").permitAll() // Public running statistics and trimmed routes
+                .requestMatchers(HttpMethod.DELETE, "/health-data/routes/*").permitAll() // X-Health-Token
                 .requestMatchers(HttpMethod.GET, "/health-data/**").hasAnyRole("manage-users", "palais-checker") // plus PalaisReadGuard
                 .requestMatchers(HttpMethod.POST, "/health-data/workouts", "/health-data/daily", "/health-data/daily-lines", "/health-data/workout-tcx").permitAll() // Health ingest token
                 .requestMatchers("/diary/agent/**").permitAll() // Checked by DiaryNarrativeController against the diary agent key hash

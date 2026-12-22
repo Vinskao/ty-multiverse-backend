@@ -61,7 +61,8 @@ class HealthDataStore {
      * dropping the heart rate of an upload.
      */
     @Transactional
-    void saveTcx(List<HealthTcx.Parsed> rows) {
+    List<String> saveTcx(List<HealthTcx.Parsed> rows) {
+        List<String> keys = new java.util.ArrayList<>();
         for (HealthTcx.Parsed p : rows) {
             String key = saveOneKeepingEnergy(p.workout());
             var t = p.detail().track();
@@ -71,7 +72,50 @@ class HealthDataStore {
                     """, p.detail().kind(), t.ascentM(), t.descentM(), t.avgHr(), t.maxHr(),
                     t.hrSeconds().isEmpty() ? null : hrJson(t.hrSeconds()), t.best1kS(), t.best5kS(), t.movingS(), t.movingM(),
                     profileJson(t.profile()), key);
+            keys.add(key);
         }
+        return keys;
+    }
+
+    /**
+     * Stores an already trimmed route, replacing the previous one of the same run but keeping its public id. Its own table and its
+     * own transaction: a failure here never loses the workout.
+     */
+    void saveRoute(String key, RunRoute route) {
+        try {
+            db.update("""
+                    insert into health_run_route(source_id, route) values (?, ?::jsonb)
+                    on conflict (source_id) do update set route = excluded.route
+                    """, key, JSON.writeValueAsString(route));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static final String ROUTE_COLUMNS = """
+            select r.public_id::text as id, w.day::text as day, w.distance_m / 1000 as km, w.duration_s as seconds, w.ascent_m as "ascentM"
+            """;
+
+    /** Every run with a public route, newest first, without the positions. The id is random: source_id would reveal the start time. */
+    List<Map<String, Object>> routes() {
+        return db.queryForList(ROUTE_COLUMNS + " from health_run_route r join health_workout w using (source_id) order by w.day desc, r.public_id");
+    }
+
+    java.util.Optional<Map<String, Object>> route(java.util.UUID id) {
+        return db.queryForList(ROUTE_COLUMNS + ", r.route::text as route from health_run_route r join health_workout w using (source_id) where r.public_id = ?", id)
+                .stream().findFirst().map(row -> {
+                    Map<String, Object> run = new java.util.LinkedHashMap<>(row);
+                    try {
+                        run.put("segments", JSON.readTree((String) run.remove("route")).get("segments"));
+                    } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                        throw new IllegalStateException(e);
+                    }
+                    return run;
+                });
+    }
+
+    boolean deleteRoute(java.util.UUID id) {
+        return db.update("delete from health_run_route where public_id = ?", id) > 0;
     }
 
     /** Earlier moving speeds (km/h) of one sport, the history HealthPlausibility compares a new workout with. */

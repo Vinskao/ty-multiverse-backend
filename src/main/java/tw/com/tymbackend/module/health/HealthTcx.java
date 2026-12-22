@@ -34,7 +34,8 @@ final class HealthTcx {
     /** What the track adds to a workout: the strict kind (see HealthKind) and heart rate, climb and best efforts. */
     record Detail(String kind, TcxTrack.Summary track) {}
 
-    record Parsed(HealthDataStore.Workout workout, Detail detail) {}
+    /** path is the raw recorded track: it stays in memory and must go through {@link RunRoute} before anything is stored. */
+    record Parsed(HealthDataStore.Workout workout, Detail detail, List<RunRoute.Point> path) {}
 
     static List<HealthDataStore.Workout> parse(InputStream in) {
         return parseDetailed(in).stream().map(Parsed::workout).toList();
@@ -48,6 +49,7 @@ final class HealthTcx {
         try {
             XMLStreamReader xml = factory.createXMLStreamReader(in);
             TcxTrack track = new TcxTrack();
+            List<RunRoute.Point> path = new ArrayList<>();
             String sport = null;
             Instant start = null;
             double meters = 0;
@@ -64,6 +66,7 @@ final class HealthTcx {
                         case "Activity" -> {
                             sport = xml.getAttributeValue(null, "Sport");
                             track = new TcxTrack();
+                            path = new ArrayList<>();
                             start = null;
                             meters = 0;
                             seconds = 0;
@@ -78,7 +81,7 @@ final class HealthTcx {
                             inLap = true;
                             laps++;
                         }
-                        case "Track" -> readTrack(xml, track);
+                        case "Track" -> readTrack(xml, track, path);
                         case "TotalTimeSeconds" -> seconds += number(xml.getElementText(), "TotalTimeSeconds");
                         case "DistanceMeters" -> meters += number(xml.getElementText(), "DistanceMeters");
                         default -> { }
@@ -89,7 +92,7 @@ final class HealthTcx {
                     } else if ("Activity".equals(xml.getLocalName())) {
                         var workout = workout(sport, start, meters, seconds, laps);
                         var summary = track.summarize();
-                        rows.add(new Parsed(workout, new Detail(HealthKind.of(workout.activity(), workout.distanceM(), summary.ascentM()), summary)));
+                        rows.add(new Parsed(workout, new Detail(HealthKind.of(workout.activity(), workout.distanceM(), summary.ascentM()), summary), path));
                     }
                 }
             }
@@ -120,14 +123,16 @@ final class HealthTcx {
     }
 
     /**
-     * Reads the trackpoints of one Track into the accumulator. Only time, cumulative distance, altitude and heart rate are read;
-     * the position (latitude and longitude) is skipped without ever being parsed, so no route can leak out of this class.
+     * Reads the trackpoints of one Track. The statistics use time, cumulative distance, altitude and heart rate; points that also
+     * have a position go to path, which {@link RunRoute} trims before storage.
      */
-    private static void readTrack(XMLStreamReader xml, TcxTrack track) throws XMLStreamException {
+    private static void readTrack(XMLStreamReader xml, TcxTrack track, List<RunRoute.Point> path) throws XMLStreamException {
         int depth = 1;
         double time = Double.NaN;
         double distance = Double.NaN;
         double altitude = Double.NaN;
+        double lat = Double.NaN;
+        double lon = Double.NaN;
         int heartRate = 0;
         boolean inHeartRate = false;
         while (depth > 0 && xml.hasNext()) {
@@ -139,6 +144,8 @@ final class HealthTcx {
                         time = Double.NaN;
                         distance = Double.NaN;
                         altitude = Double.NaN;
+                        lat = Double.NaN;
+                        lon = Double.NaN;
                         heartRate = 0;
                     }
                     case "HeartRateBpm" -> inHeartRate = true;
@@ -153,6 +160,14 @@ final class HealthTcx {
                     }
                     case "AltitudeMeters" -> {
                         altitude = decimal(xml.getElementText());
+                        depth--;
+                    }
+                    case "LatitudeDegrees" -> {
+                        lat = decimal(xml.getElementText());
+                        depth--;
+                    }
+                    case "LongitudeDegrees" -> {
+                        lon = decimal(xml.getElementText());
                         depth--;
                     }
                     case "Value" -> {
@@ -171,6 +186,10 @@ final class HealthTcx {
                     inHeartRate = false;
                 } else if ("Trackpoint".equals(xml.getLocalName()) && !Double.isNaN(time) && !Double.isNaN(distance)) {
                     track.add(time, distance, altitude, heartRate);
+                    // 0,0 is what a watch writes before it has a fix.
+                    if (Math.abs(lat) <= 90 && Math.abs(lon) <= 180 && !(lat == 0 && lon == 0)) {
+                        path.add(new RunRoute.Point(time, distance, lat, lon, altitude, heartRate));
+                    }
                 }
             }
         }

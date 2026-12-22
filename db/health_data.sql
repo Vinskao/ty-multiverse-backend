@@ -1,4 +1,4 @@
--- Apple Health import (docs/HEALTH_DATA.md). No start times, routes or device names are stored.
+-- Apple Health import (docs/HEALTH_DATA.md). No start times or device names are stored; routes only trimmed (health_run_route).
 CREATE TABLE IF NOT EXISTS health_workout (
     source_id  text PRIMARY KEY,
     activity   text NOT NULL,
@@ -47,3 +47,10 @@ ALTER TABLE health_workout ADD COLUMN IF NOT EXISTS moving_m double precision CH
 -- distance, and "splits": [{"km", "paceS", "altDeltaM", "hr"}] per kilometre. Shown as the splits and charts, and used for the
 -- race prediction's fatigue estimate. Runs uploaded before this column existed need their TCX shared once more.
 ALTER TABLE health_workout ADD COLUMN IF NOT EXISTS profile jsonb;
+-- Public route of a run (TCX uploads), already trimmed by RunRoute: 300 m cut at both ends, private zones removed, relative times only.
+-- public_id is random because source_id is a hash of the start time and could be guessed back.
+CREATE TABLE IF NOT EXISTS health_run_route (
+    source_id text PRIMARY KEY REFERENCES health_workout(source_id) ON DELETE CASCADE,
+    public_id uuid NOT NULL UNIQUE DEFAULT gen_random_uuid(),
+    route     jsonb NOT NULL
+);

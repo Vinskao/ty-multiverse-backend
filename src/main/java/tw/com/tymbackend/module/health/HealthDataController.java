@@ -11,7 +11,9 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -29,6 +31,7 @@ import tw.com.tymbackend.module.palais.PalaisReadGuard;
 @RestController
 @RequestMapping("/health-data")
 public class HealthDataController {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(HealthDataController.class);
     private static final int MAX_BATCH = 1000;
     private static final int MAX_BODY = 20_000;
     private static final long MAX_TCX = 30L * 1024 * 1024;
@@ -41,12 +44,15 @@ public class HealthDataController {
     private final HealthDataStore store;
     private final byte[] token;
     private final PalaisReadGuard guard;
+    private final List<RunRoute.Zone> privateZones;
 
     HealthDataController(HealthDataStore store, PalaisReadGuard guard,
-                         @Value("${health-data.ingest-token:}") String token) {
+                         @Value("${health-data.ingest-token:}") String token,
+                         @Value("${health-data.route-private-zones:${HEALTH_ROUTE_PRIVATE_ZONES:}}") String privateZones) {
         this.store = store;
         this.token = token.getBytes(StandardCharsets.UTF_8);
         this.guard = guard;
+        this.privateZones = RunRoute.zones(privateZones);
     }
 
     @PostMapping("/workouts")
@@ -123,8 +129,8 @@ public class HealthDataController {
     }
 
     /**
-     * A TCX workout file shared from WorkOutDoors through an iPhone Shortcut (the raw file is the request body). Only the lap
-     * totals are kept, never the GPS track (see HealthTcx). A workout already imported from Apple Health is updated in place.
+     * A TCX workout file shared from WorkOutDoors through an iPhone Shortcut (the raw file is the request body). The
+     * lap totals and track statistics are kept; for runs also a public route, trimmed first (see RunRoute). A workout already imported from Apple Health is updated in place.
      */
     @PostMapping("/workout-tcx")
     public BackendApiResponse<Map<String, Object>> workoutTcx(@RequestHeader(value = "X-Health-Token", required = false) String given,
@@ -146,7 +152,7 @@ public class HealthDataController {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, refused.get());
             }
         }
-        store.saveTcx(rows);
+        String route = saveRoutes(rows, store.saveTcx(rows));
         var first = rows.get(0).workout();
         var track = rows.get(0).detail().track();
         store.recordIngest("workout-tcx", rows.size(), first.activity() + " " + first.day());
@@ -163,7 +169,46 @@ public class HealthDataController {
         result.put("avgHr", track.avgHr() == null ? null : Math.round(track.avgHr()));
         result.put("maxHr", track.maxHr());
         result.put("ascentM", track.ascentM() == null ? null : Math.round(track.ascentM()));
+        result.put("route", route);
         return BackendApiResponse.success("saved", result);
+    }
+
+    /** Best effort: the workout is already saved, so a route problem is reported in the answer instead of failing the upload. */
+    private String saveRoutes(List<HealthTcx.Parsed> rows, List<String> keys) {
+        String result = "none";
+        for (int i = 0; i < Math.min(rows.size(), keys.size()); i++) {
+            var row = rows.get(i);
+            var route = "Running".equals(row.workout().activity()) ? RunRoute.of(row.path(), privateZones) : java.util.Optional.<RunRoute>empty();
+            if (route.isEmpty()) {
+                continue;
+            }
+            try {
+                store.saveRoute(keys.get(i), route.get());
+                result = "failed".equals(result) ? result : "saved";
+            } catch (RuntimeException failed) {
+                LOG.error("Run route was not stored", failed);
+                result = "failed";
+            }
+        }
+        return result;
+    }
+
+    /** Every run that has a route, newest first; the positions are only in the single-run answer. */
+    @GetMapping("/routes")
+    public BackendApiResponse<List<Map<String, Object>>> routes() {
+        return BackendApiResponse.success("跑步路線清單", store.routes());
+    }
+
+    @GetMapping("/routes/{id}")
+    public BackendApiResponse<Map<String, Object>> route(@PathVariable java.util.UUID id) {
+        return BackendApiResponse.success("跑步路線", store.route(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+    }
+
+    @DeleteMapping("/routes/{id}")
+    public BackendApiResponse<Map<String, Object>> deleteRoute(@RequestHeader(value = "X-Health-Token", required = false) String given,
+                                                              @PathVariable java.util.UUID id) {
+        authorize(given);
+        return BackendApiResponse.success("deleted", Map.of("deleted", store.deleteRoute(id)));
     }
 
     @GetMapping("/summary")

@@ -223,4 +223,49 @@ class HealthDataSecurityWebTest {
         mvc.perform(get("/health-data/overview").with(user("checker").roles("palais-checker"))).andExpect(status().isForbidden());
         verify(store, never()).overview(any());
     }
+
+    private static String runTcx(int seconds) {
+        StringBuilder points = new StringBuilder();
+        for (int i = 0; i <= seconds; i++) {
+            points.append("<Trackpoint><Time>").append(java.time.Instant.parse("2026-11-21T02:00:00Z").plusSeconds(i))
+                    .append("</Time><Position><LatitudeDegrees>10.0</LatitudeDegrees><LongitudeDegrees>").append(20 + 3.0 * i / 109_630)
+                    .append("</LongitudeDegrees></Position><AltitudeMeters>5</AltitudeMeters><DistanceMeters>").append(3 * i)
+                    .append("</DistanceMeters></Trackpoint>");
+        }
+        return "<TrainingCenterDatabase><Activities><Activity Sport=\"Running\"><Id>2026-11-21T02:00:00Z</Id><Lap><TotalTimeSeconds>" + seconds
+                + "</TotalTimeSeconds><DistanceMeters>" + 3 * seconds + "</DistanceMeters><Track>" + points + "</Track></Lap></Activity></Activities></TrainingCenterDatabase>";
+    }
+
+    @Test
+    void aRunUploadStoresOnlyTheTrimmedRoute() throws Exception {
+        when(store.saveTcx(anyList())).thenReturn(List.of("key"));
+        mvc.perform(post("/health-data/workout-tcx").header("X-Health-Token", "ingest-secret").content(runTcx(1000)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.route").value("saved"));
+        verify(store).saveRoute(eq("key"), argThat(r -> r.segments().get(0).d().get(0) >= 300));
+    }
+
+    @Test
+    void aRouteThatCannotBeStoredNeverLosesTheWorkout() throws Exception {
+        when(store.saveTcx(anyList())).thenReturn(List.of("key"));
+        doThrow(new IllegalStateException("no table")).when(store).saveRoute(any(), any());
+        mvc.perform(post("/health-data/workout-tcx").header("X-Health-Token", "ingest-secret").content(runTcx(1000)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.route").value("failed"));
+        verify(store).saveTcx(anyList());
+    }
+
+    @Test
+    void routesArePublicToReadButNeedTheTokenToDelete() throws Exception {
+        var id = java.util.UUID.randomUUID();
+        when(store.routes()).thenReturn(List.of(java.util.Map.of("id", id.toString(), "day", "2026-11-21")));
+        when(store.route(id)).thenReturn(java.util.Optional.of(java.util.Map.of("id", id.toString(), "segments", List.of())));
+        mvc.perform(get("/health-data/routes")).andExpect(status().isOk()).andExpect(jsonPath("$.data[0].id").value(id.toString()));
+        mvc.perform(get("/health-data/routes/" + id)).andExpect(status().isOk()).andExpect(jsonPath("$.data.segments").isArray());
+        mvc.perform(get("/health-data/routes/" + java.util.UUID.randomUUID())).andExpect(status().isNotFound());
+        var delete = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/health-data/routes/" + id);
+        mvc.perform(delete).andExpect(status().isUnauthorized());
+        verify(store, never()).deleteRoute(any());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/health-data/routes/" + id)
+                .header("X-Health-Token", "ingest-secret")).andExpect(status().isOk());
+        verify(store).deleteRoute(id);
+    }
 }

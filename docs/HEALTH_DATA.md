@@ -10,7 +10,7 @@ flowchart LR
     S -->|"運動紀錄、每日彙總；X-Health-Token"| B["POST /tymb/health-data/workouts、/daily"]
     K["iPhone 捷徑（每週六 22:00）：每日步數、距離、爬樓、運動分鐘、熱量"] -->|"文字行；X-Health-Token"| L["POST /daily-lines"]
     W["WorkOutDoors：跑完分享 TCX 檔"] --> U["捷徑「上傳跑步」"]
-    U -->|"原始 TCX；X-Health-Token"| T["POST /workout-tcx：只讀 Lap 加總，不讀 GPS"]
+    U -->|"原始 TCX；X-Health-Token"| T["POST /workout-tcx：統計；跑步另存裁切後的路線"]
     L --> D
     T -->|"同一把 key 覆寫，不重複"| D
     B --> D["health_workout、health_daily"]
@@ -29,7 +29,7 @@ flowchart LR
 
 ## 開發方法（2026-11-23）
 1. 用 Apple 匯出而不用 Strava API：Strava 條款只准把資料顯示給本人，快取上限 7 天。
-2. 匯入所有數值與類別紀錄，存「每日彙總」而非逐筆。不匯入 GPS 路線、心電圖、病歷檔，也不匯入生殖與月經相關資料（擁有者決定；心房顫動照存）。不存開始時間與裝置名稱。
+2. 匯入所有數值與類別紀錄，存「每日彙總」而非逐筆。不從匯出檔匯入 GPS 路線、心電圖、病歷檔，也不匯入生殖與月經相關資料（擁有者決定；心房顫動照存）。不存開始時間與裝置名稱。
 3. （2026-11-23 改）只公開跑步統計；其他運動與所有指標給擁有者和 Palais Checker（`PalaisReadGuard` 每次向 Keycloak 確認，撤權立即生效）。畫面標註 Powered by Apple Health。
 4. 手機和手錶會重複計步，累積型指標每天取總量最高的單一來源，是近似值。
 5. 同一趟運動若由兩個 App 寫入，重疊超過一半視為同一筆，優先 Apple Watch。
@@ -165,3 +165,25 @@ flowchart LR
 - 前端用分段量出配速衰退（扣掉比中位數慢 30% 以上的走路／停留段），換算成 Riegel 指數，與一般模型（1.06）平均後外推 10K／半馬／全馬。
 - **部署順序**：先對資料庫執行 `ALTER TABLE health_workout ADD COLUMN IF NOT EXISTS profile jsonb;`（`db/health_data.sql` 末段），再部署後端；沒有欄位時 TCX 上傳會直接失敗。
 - 舊的跑步沒有 profile，要把該次 TCX 重新分享一次（key 相同，只會覆寫同一列）。
+
+## 公開路線（2026-12-22，推翻先前「不存路線」的決定）
+
+擁有者決定公開每一次跑步的路線，供首頁 3D 回放使用。原始座標只在解析 TCX 時留在記憶體，`RunRoute` 裁切後才寫入。上面各節寫的「不存座標」指統計用的 `TcxTrack` 與 `profile`，那部分不變。
+
+```mermaid
+flowchart LR
+  A[TCX 上傳] --> B[HealthTcx：座標留在記憶體]
+  B --> C[RunRoute：頭尾各裁 300 m、去隱私圈、去時刻、每 10 m 一點]
+  C --> D[(health_run_route)]
+  D --> E[/GET routes：全部清單，無座標/]
+  D --> F[/GET routes/id：單次路線/]
+```
+
+1. **只有跑步**（`Running`，含越野跑）。不到 1 公里、或裁切後沒有剩下路段的不存。
+2. **隱私圈（選用）**：環境變數 `HEALTH_ROUTE_PRIVATE_ZONES`，格式 `緯度,經度,半徑公尺;...`，放在 Secret `health-data-credentials`。圈內的點刪除，線段斷開、不補直線。格式錯誤時後端拒絕啟動，避免打錯字就公開了該藏的地方。只影響之後的上傳，舊路線要重新分享 TCX。
+3. **id 是亂數**：`source_id` 是開始時間的雜湊，可以窮舉反推，所以不公開。
+4. **存路線失敗不影響成績**：路線在另一張表、另一個交易，上傳回應的 `route` 是 `saved`、`none` 或 `failed`。
+5. **刪除單次**：`DELETE /health-data/routes/{id}`，標頭 `X-Health-Token`。再分享同一個 TCX 會重新建立。
+6. **舊的跑步**沒有路線，重新分享一次 TCX 就會補上，不會重複計算。
+
+測試：`RunRouteTest`（裁切、隱私圈、跳點、相對時間）、`HealthDataSecurityWebTest`（公開讀取、刪除要 token、存檔失敗不丟成績）。
