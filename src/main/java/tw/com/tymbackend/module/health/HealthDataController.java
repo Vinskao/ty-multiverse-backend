@@ -36,6 +36,8 @@ public class HealthDataController {
     private static final int MAX_BODY = 20_000;
     private static final long MAX_TCX = 30L * 1024 * 1024;
     /** The daily activity totals the shortcuts send; these are public together with the running statistics. */
+    /** On foot, outdoors: runs and hikes get a public route. "Other" is what some apps call a hike in TCX. Rides are left out (far longer, and the same trimming would not hide much). */
+    private static final List<String> ROUTE_ACTIVITIES = List.of("Running", "Hiking", "Other");
     private static final List<String> CHARTED = List.of("StepCount", "DistanceWalkingRunning", "FlightsClimbed", "AppleExerciseTime", "ActiveEnergyBurned");
     private static final List<String> WALKING = List.of("StepCount", "DistanceWalkingRunning");
     private static final LocalDate EARLIEST = LocalDate.of(2000, 1, 1);
@@ -178,7 +180,7 @@ public class HealthDataController {
         String result = "none";
         for (int i = 0; i < Math.min(rows.size(), keys.size()); i++) {
             var row = rows.get(i);
-            var route = "Running".equals(row.workout().activity()) ? RunRoute.of(row.path(), privateZones) : java.util.Optional.<RunRoute>empty();
+            var route = ROUTE_ACTIVITIES.contains(row.workout().activity()) ? RunRoute.of(row.path(), privateZones) : java.util.Optional.<RunRoute>empty();
             if (route.isEmpty()) {
                 continue;
             }
@@ -193,15 +195,15 @@ public class HealthDataController {
         return result;
     }
 
-    /** Every run that has a route, newest first; the positions are only in the single-run answer. */
+    /** Every run or hike that has a route, newest first; the positions are only in the single-run answer. */
     @GetMapping("/routes")
     public BackendApiResponse<List<Map<String, Object>>> routes() {
-        return BackendApiResponse.success("跑步路線清單", store.routes());
+        return BackendApiResponse.success("路線清單", store.routes());
     }
 
     @GetMapping("/routes/{id}")
     public BackendApiResponse<Map<String, Object>> route(@PathVariable java.util.UUID id) {
-        return BackendApiResponse.success("跑步路線", store.route(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+        return BackendApiResponse.success("路線", store.route(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
     }
 
     @DeleteMapping("/routes/{id}")

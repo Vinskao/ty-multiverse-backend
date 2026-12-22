@@ -179,7 +179,7 @@ flowchart LR
   D --> F[/GET routes/id：單次路線/]
 ```
 
-1. **只有跑步**（`Running`，含越野跑）。不到 1 公里、或裁切後沒有剩下路段的不存。
+1. **跑步與健行**（`Running`、`Hiking`，另有 `Other`：部分 App 的 TCX 把健行寫成 Other）。騎車不存。不到 1 公里、或裁切後沒有剩下路段的不存。清單與單次回應都帶 `activity`。
 2. **隱私圈（選用）**：環境變數 `HEALTH_ROUTE_PRIVATE_ZONES`，格式 `緯度,經度,半徑公尺;...`，放在 Secret `health-data-credentials`。圈內的點刪除，線段斷開、不補直線。格式錯誤時後端拒絕啟動，避免打錯字就公開了該藏的地方。只影響之後的上傳，舊路線要重新分享 TCX。
 3. **id 是亂數**：`source_id` 是開始時間的雜湊，可以窮舉反推，所以不公開。
 4. **存路線失敗不影響成績**：路線在另一張表、另一個交易，上傳回應的 `route` 是 `saved`、`none` 或 `failed`。

@@ -225,15 +225,19 @@ class HealthDataSecurityWebTest {
     }
 
     private static String runTcx(int seconds) {
+        return tcx("Running", seconds, 3);
+    }
+
+    private static String tcx(String sport, int seconds, double metresPerSecond) {
         StringBuilder points = new StringBuilder();
         for (int i = 0; i <= seconds; i++) {
             points.append("<Trackpoint><Time>").append(java.time.Instant.parse("2026-11-21T02:00:00Z").plusSeconds(i))
-                    .append("</Time><Position><LatitudeDegrees>10.0</LatitudeDegrees><LongitudeDegrees>").append(20 + 3.0 * i / 109_630)
-                    .append("</LongitudeDegrees></Position><AltitudeMeters>5</AltitudeMeters><DistanceMeters>").append(3 * i)
+                    .append("</Time><Position><LatitudeDegrees>10.0</LatitudeDegrees><LongitudeDegrees>").append(20 + metresPerSecond * i / 109_630)
+                    .append("</LongitudeDegrees></Position><AltitudeMeters>5</AltitudeMeters><DistanceMeters>").append(metresPerSecond * i)
                     .append("</DistanceMeters></Trackpoint>");
         }
-        return "<TrainingCenterDatabase><Activities><Activity Sport=\"Running\"><Id>2026-11-21T02:00:00Z</Id><Lap><TotalTimeSeconds>" + seconds
-                + "</TotalTimeSeconds><DistanceMeters>" + 3 * seconds + "</DistanceMeters><Track>" + points + "</Track></Lap></Activity></Activities></TrainingCenterDatabase>";
+        return "<TrainingCenterDatabase><Activities><Activity Sport=\"" + sport + "\"><Id>2026-11-21T02:00:00Z</Id><Lap><TotalTimeSeconds>" + seconds
+                + "</TotalTimeSeconds><DistanceMeters>" + metresPerSecond * seconds + "</DistanceMeters><Track>" + points + "</Track></Lap></Activity></Activities></TrainingCenterDatabase>";
     }
 
     @Test
@@ -242,6 +246,18 @@ class HealthDataSecurityWebTest {
         mvc.perform(post("/health-data/workout-tcx").header("X-Health-Token", "ingest-secret").content(runTcx(1000)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.route").value("saved"));
         verify(store).saveRoute(eq("key"), argThat(r -> r.segments().get(0).d().get(0) >= 300));
+    }
+
+    @Test
+    void hikesAndOtherOutdoorFilesGetARouteButRidesDoNot() throws Exception {
+        when(store.saveTcx(anyList())).thenReturn(List.of("key"));
+        for (var sport : List.of("Hiking", "Other")) {
+            mvc.perform(post("/health-data/workout-tcx").header("X-Health-Token", "ingest-secret").content(tcx(sport, 2400, 1.2)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.route").value("saved"));
+        }
+        mvc.perform(post("/health-data/workout-tcx").header("X-Health-Token", "ingest-secret").content(tcx("Biking", 2400, 1.2)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.route").value("none"));
+        verify(store, org.mockito.Mockito.times(2)).saveRoute(eq("key"), any());
     }
 
     @Test

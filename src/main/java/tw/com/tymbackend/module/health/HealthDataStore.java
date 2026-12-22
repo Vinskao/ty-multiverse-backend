@@ -93,7 +93,7 @@ class HealthDataStore {
     }
 
     private static final String ROUTE_COLUMNS = """
-            select r.public_id::text as id, w.day::text as day, w.distance_m / 1000 as km, w.duration_s as seconds, w.ascent_m as "ascentM"
+            select r.public_id::text as id, w.day::text as day, w.distance_m / 1000 as km, w.duration_s as seconds, w.ascent_m as "ascentM", w.activity as activity
             """;
 
     /** Every run with a public route, newest first, without the positions. The id is random: source_id would reveal the start time. */
