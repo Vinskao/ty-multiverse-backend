@@ -45,7 +45,7 @@ class MyRunsWebTest {
 
     @Test
     void everythingNeedsASignIn() throws Exception {
-        for (var call : List.of(get("/my-runs"), get("/my-runs/" + ID), post("/my-runs").content(HealthDataSecurityWebTest.runTcx(1000)), delete("/my-runs/" + ID), delete("/my-runs"),
+        for (var call : List.of(get("/my-runs"), get("/my-runs/stats"), get("/my-runs/" + ID), post("/my-runs").content(HealthDataSecurityWebTest.runTcx(1000)), delete("/my-runs/" + ID), delete("/my-runs"),
                 put("/my-runs/" + ID + "/sharing").contentType(MediaType.APPLICATION_JSON).content("{\"shared\":true}"),
                 post("/my-runs").header("X-Health-Token", "ingest-secret").content(HealthDataSecurityWebTest.runTcx(1000)))) {
             mvc.perform(call).andExpect(status().isUnauthorized());
@@ -61,11 +61,13 @@ class MyRunsWebTest {
         when(members.share("user-sub", ID, true)).thenReturn(true);
         mvc.perform(get("/my-runs").with(user())).andExpect(status().isOk()).andExpect(jsonPath("$.data.founder").value(false)).andExpect(jsonPath("$.data.runs[0].id").value(ID.toString()));
         mvc.perform(get("/my-runs/" + ID).with(user())).andExpect(status().isOk());
+        when(members.stats(eq("user-sub"), any())).thenReturn(Map.of("running", Map.of("runs", 2)));
+        mvc.perform(get("/my-runs/stats").with(user())).andExpect(status().isOk()).andExpect(jsonPath("$.data.running.runs").value(2));
         mvc.perform(post("/my-runs").with(user()).content(HealthDataSecurityWebTest.runTcx(1000))).andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(ID.toString()));
         mvc.perform(put("/my-runs/" + ID + "/sharing").with(user()).contentType(MediaType.APPLICATION_JSON).content("{\"shared\":true}")).andExpect(status().isOk());
         mvc.perform(delete("/my-runs/" + ID).with(user())).andExpect(status().isNotFound());
         mvc.perform(get("/my-runs/" + UUID.randomUUID()).with(user())).andExpect(status().isNotFound());
-        verify(members).save(eq("user-sub"), any(), argThat(route -> route.segments().get(0).d().get(0) < 20));
+        verify(members).save(eq("user-sub"), any(), argThat(route -> route.orElseThrow().segments().get(0).d().get(0) < 20));
         verifyNoInteractions(founderStore);
     }
 
@@ -78,6 +80,7 @@ class MyRunsWebTest {
         verify(founderStore, times(2)).saveTcx(argThat(rows -> rows.get(0).workout().distanceM() == 3000));
         verify(founderStore, times(2)).saveRoute(eq("key"), any());
         mvc.perform(get("/my-runs").with(admin())).andExpect(jsonPath("$.data.founder").value(true)).andExpect(jsonPath("$.data.runs.length()").value(1));
+        mvc.perform(get("/my-runs/stats").with(admin())).andExpect(jsonPath("$.data.founder").value(true));
         verifyNoInteractions(members);
     }
 

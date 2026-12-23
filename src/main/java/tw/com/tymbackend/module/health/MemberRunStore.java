@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.sql.Date;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,8 @@ class MemberRunStore {
               ascent_m as "ascentM", activity as "activity", shared as "shared"
             """;
 
+    private static final List<String> DETAILS = List.of("moving_s", "moving_m", "best_1k_s", "best_5k_s", "avg_hr", "max_hr", "profile");
+
     private final JdbcTemplate db;
 
     MemberRunStore(JdbcTemplate db) {
@@ -53,10 +56,15 @@ class MemberRunStore {
                         distance_m double precision not null,
                         duration_s double precision not null,
                         ascent_m double precision,
-                        route text not null,
+                        route text,
                         shared boolean default false not null,
                         unique (subject, source_id)
                     )""");
+            // Added 2026-12-24 for the member's own figures; a workout without a map (treadmill, bicycle) keeps no route.
+            db.execute("alter table member_run alter column route drop not null");
+            for (String column : DETAILS) {
+                db.execute("alter table member_run add column if not exists " + column + (column.equals("profile") ? " text" : " double precision"));
+            }
         } catch (RuntimeException failed) {
             LOG.error("member_run table is missing and could not be created; apply db/member_run.sql", failed);
         }
@@ -64,7 +72,7 @@ class MemberRunStore {
 
     /** The same run sent again updates its row and keeps its id and whether it is shared. */
     @Transactional
-    UUID save(String subject, HealthTcx.Parsed parsed, RunRoute route) {
+    UUID save(String subject, HealthTcx.Parsed parsed, Optional<RunRoute> route) {
         var workout = parsed.workout();
         double metres = workout.distanceM() == null ? 0 : workout.distanceM();
         List<HealthWorkoutMatch.Known> known = db.query(
@@ -75,7 +83,7 @@ class MemberRunStore {
         Double ascent = parsed.detail().track().ascentM();
         int updated = db.update("""
                 update member_run set day = ?, distance_m = ?, duration_s = ?, ascent_m = ?, route = ? where subject = ? and source_id = ?
-                """, Date.valueOf(workout.day()), metres, workout.durationS(), ascent, json(route), subject, key);
+                """, Date.valueOf(workout.day()), metres, workout.durationS(), ascent, route.map(MemberRunStore::json).orElse(null), subject, key);
         if (updated == 0) {
             Integer count = db.queryForObject("select count(*) from member_run where subject = ?", Integer.class, subject);
             if (count != null && count >= MAX_RUNS) {
@@ -83,26 +91,55 @@ class MemberRunStore {
             }
             db.update("""
                     insert into member_run(id, subject, source_id, activity, day, distance_m, duration_s, ascent_m, route) values (?,?,?,?,?,?,?,?,?)
-                    """, UUID.randomUUID(), subject, key, workout.activity(), Date.valueOf(workout.day()), metres, workout.durationS(), ascent, json(route));
+                    """, UUID.randomUUID(), subject, key, workout.activity(), Date.valueOf(workout.day()), metres, workout.durationS(), ascent, route.map(MemberRunStore::json).orElse(null));
         }
+        var track = parsed.detail().track();
+        db.update("update member_run set moving_s = ?, moving_m = ?, best_1k_s = ?, best_5k_s = ?, avg_hr = ?, max_hr = ?, profile = ? where subject = ? and source_id = ?",
+                track.movingS(), track.movingM(), track.best1kS(), track.best5kS(), track.avgHr(), track.maxHr() == null ? null : track.maxHr().doubleValue(),
+                HealthDataStore.profileJson(track.profile()), subject, key);
         return db.queryForObject("select id from member_run where subject = ? and source_id = ?", UUID.class, subject, key);
     }
 
     List<Map<String, Object>> list(String subject) {
-        return db.queryForList(COLUMNS + " from member_run where subject = ? order by day desc, id", subject);
+        return db.queryForList(COLUMNS + " from member_run where subject = ? and route is not null order by day desc, id", subject);
+    }
+
+    /** Workouts kept only for the figures; the page lists them so they can be deleted one by one too. */
+    List<Map<String, Object>> withoutRoute(String subject) {
+        return db.queryForList(COLUMNS + " from member_run where subject = ? and route is null order by day desc, id", subject);
+    }
+
+    /** This member's figures, in the same shape as the founder's public summary. Only for the member: heart rate is included. */
+    Map<String, Object> stats(String subject, LocalDate today) {
+        return MemberStats.of(db.query("select activity, day, distance_m, duration_s, ascent_m, " + String.join(", ", DETAILS) + " from member_run where subject = ?",
+                (row, n) -> new MemberStats.Row(row.getString(1), row.getDate(2).toLocalDate(), row.getDouble(3), row.getDouble(4), number(row, 5), number(row, 6),
+                        number(row, 7), number(row, 8), number(row, 9), number(row, 10), number(row, 11), profile(row.getString(12))), subject), today);
+    }
+
+    private static Double number(java.sql.ResultSet row, int column) throws java.sql.SQLException {
+        double value = row.getDouble(column);
+        return row.wasNull() ? null : value;
+    }
+
+    private static JsonNode profile(String json) {
+        try {
+            return json == null ? null : JSON.readTree(json);
+        } catch (JsonProcessingException e) {
+            return null;
+        }
     }
 
     Optional<Map<String, Object>> own(String subject, UUID id) {
-        return read(" where subject = ? and id = ?", true, subject, id);
+        return read(" where subject = ? and id = ? and route is not null", true, subject, id);
     }
 
     /** What anybody with the address may see: no heart rate. */
     Optional<Map<String, Object>> shared(UUID id) {
-        return read(" where id = ? and shared = true", false, id);
+        return read(" where id = ? and shared = true and route is not null", false, id);
     }
 
     boolean share(String subject, UUID id, boolean shared) {
-        return db.update("update member_run set shared = ? where subject = ? and id = ?", shared, subject, id) > 0;
+        return db.update("update member_run set shared = ? where subject = ? and id = ? and route is not null", shared, subject, id) > 0;
     }
 
     boolean delete(String subject, UUID id) {

@@ -58,6 +58,11 @@
     <bpmn:endEvent id="integrity_end" name="有異常時以 Telegram 通知"/>
     <bpmn:sequenceFlow id="integrity_1" sourceRef="integrity_start" targetRef="integrity_task"/>
     <bpmn:sequenceFlow id="integrity_2" sourceRef="integrity_task" targetRef="integrity_end"/>
+    <bpmn:startEvent id="vitality_start" name="上傳運動紀錄"/>
+    <bpmn:task id="vitality_task" name="確認是本人與檔案合理，存成績與路線，計算指標"/>
+    <bpmn:endEvent id="vitality_end" name="本人看到活力頁，公開才有網址"/>
+    <bpmn:sequenceFlow id="vitality_1" sourceRef="vitality_start" targetRef="vitality_task"/>
+    <bpmn:sequenceFlow id="vitality_2" sourceRef="vitality_task" targetRef="vitality_end"/>
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram_TY">
     <bpmndi:BPMNPlane id="Plane_TY" bpmnElement="TYBackend">
@@ -225,6 +230,21 @@
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="integrity_2_di" bpmnElement="integrity_2">
         <di:waypoint x="510" y="1320"/><di:waypoint x="620" y="1320"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="vitality_start_di" bpmnElement="vitality_start">
+        <dc:Bounds x="65" y="1428" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="vitality_task_di" bpmnElement="vitality_task">
+        <dc:Bounds x="210" y="1408" width="300" height="76"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="vitality_end_di" bpmnElement="vitality_end">
+        <dc:Bounds x="620" y="1428" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="vitality_1_di" bpmnElement="vitality_1">
+        <di:waypoint x="101" y="1446"/><di:waypoint x="210" y="1446"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="vitality_2_di" bpmnElement="vitality_2">
+        <di:waypoint x="510" y="1446"/><di:waypoint x="620" y="1446"/>
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

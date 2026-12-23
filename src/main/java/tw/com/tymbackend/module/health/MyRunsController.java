@@ -30,6 +30,8 @@ import tw.com.ty.common.response.BackendApiResponse;
 @RequestMapping("/my-runs")
 class MyRunsController {
     static final int UPLOADS_PER_HOUR = 30;
+    static final double MIN_METRES = 100;
+    static final double MIN_SECONDS = 300;
 
     record Sharing(boolean shared) {}
 
@@ -50,7 +52,15 @@ class MyRunsController {
     BackendApiResponse<Map<String, Object>> list(Authentication user) {
         String subject = subject(user);
         boolean isFounder = founder.matches(user);
-        return BackendApiResponse.success("我的跑步", Map.of("founder", isFounder, "runs", isFounder ? founderStore.routes() : members.list(subject)));
+        return BackendApiResponse.success("我的跑步", Map.of("founder", isFounder, "runs", isFounder ? founderStore.routes() : members.list(subject),
+                "others", isFounder ? List.of() : members.withoutRoute(subject)));
+    }
+
+    /** The member's own figures. The founder's are the public /health-data/summary, so there is one set of them. */
+    @GetMapping("/stats")
+    BackendApiResponse<Map<String, Object>> stats(Authentication user) {
+        String subject = subject(user);
+        return BackendApiResponse.success("我的活力", founder.matches(user) ? Map.of("founder", true) : members.stats(subject, java.time.LocalDate.now(HealthTcx.ZONE)));
     }
 
     @GetMapping("/{id}")
@@ -82,18 +92,19 @@ class MyRunsController {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unbelievable workout");
             }
             var route = TcxUpload.ROUTE_ACTIVITIES.contains(workout.activity()) ? RunRoute.of(row.path(), List.of()) : java.util.Optional.<RunRoute>empty();
-            if (route.isEmpty()) {
-                continue;
+            if (route.isEmpty() && metres < MIN_METRES && workout.durationS() < MIN_SECONDS) {
+                continue;   // started by mistake
             }
             try {
-                saved.put("id", members.save(subject, row, route.get()).toString());
+                saved.put("id", members.save(subject, row, route).toString());
+                saved.put("route", route.isPresent() ? "saved" : "none");
                 saved.put("day", workout.day().toString());
             } catch (MemberRunStore.Full full) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Run limit reached");
             }
         }
         if (saved.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "No outdoor route");
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Too short");
         }
         return BackendApiResponse.success("saved", saved);
     }

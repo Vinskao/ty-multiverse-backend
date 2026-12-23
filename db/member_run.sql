@@ -9,7 +9,16 @@ CREATE TABLE IF NOT EXISTS member_run (
     distance_m double precision NOT NULL,
     duration_s double precision NOT NULL,
     ascent_m double precision,
-    route text NOT NULL,
+    route text,
     shared boolean DEFAULT false NOT NULL,
     UNIQUE (subject, source_id)
 );
+-- 2026-12-24: the member's own figures; a workout without a map keeps no route.
+ALTER TABLE member_run ALTER COLUMN route DROP NOT NULL;
+ALTER TABLE member_run ADD COLUMN IF NOT EXISTS moving_s double precision;
+ALTER TABLE member_run ADD COLUMN IF NOT EXISTS moving_m double precision;
+ALTER TABLE member_run ADD COLUMN IF NOT EXISTS best_1k_s double precision;
+ALTER TABLE member_run ADD COLUMN IF NOT EXISTS best_5k_s double precision;
+ALTER TABLE member_run ADD COLUMN IF NOT EXISTS avg_hr double precision;
+ALTER TABLE member_run ADD COLUMN IF NOT EXISTS max_hr double precision;
+ALTER TABLE member_run ADD COLUMN IF NOT EXISTS profile text;
