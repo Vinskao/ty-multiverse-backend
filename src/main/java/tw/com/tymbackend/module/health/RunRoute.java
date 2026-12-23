@@ -6,12 +6,13 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The public route of one run. Raw positions only live in memory while a TCX file is read; everything private is removed here,
- * before anything is stored: the first and last 300 m, every point inside a private zone, and the clock time.
+ * The route of one run, from its start to its finish. Nothing is cut off by itself: a race starts at the start line, and a cut
+ * would falsify it (owner's decision, 2026-12-24). Whoever wants to hide a home starts the recording elsewhere or keeps the run
+ * private. Only points inside a private zone the owner has set, and the clock time, are left out before anything is stored.
  */
 record RunRoute(List<Segment> segments) {
-    static final double TRIM_M = 300;
-    static final double MIN_RUN_M = 1000;
+    /** Shorter recordings were started by mistake. */
+    static final double MIN_RUN_M = 100;
     private static final double STEP_M = 10;
     /** A straight line across a longer hole (a private zone, a tunnel) would invent a route, so the line breaks instead. */
     private static final double MAX_GAP_M = 150;
@@ -51,17 +52,19 @@ record RunRoute(List<Segment> segments) {
         Segment current = null;
         Point seen = null;
         Point kept = null;
+        Point skipped = null;
         for (Point p : raw) {
             if (seen != null && (p.timeS() <= seen.timeS() || metres(seen.lat(), seen.lon(), p.lat(), p.lon()) > MAX_SPEED_MS * (p.timeS() - seen.timeS()))) {
                 continue; // a GPS jump, or a repeated point where two laps meet
             }
             seen = p;
-            if (p.distanceM() < TRIM_M || p.distanceM() > endM - TRIM_M
-                    || zones.stream().anyMatch(z -> metres(z.lat(), z.lon(), p.lat(), p.lon()) <= z.radiusM())) {
+            if (zones.stream().anyMatch(z -> metres(z.lat(), z.lon(), p.lat(), p.lon()) <= z.radiusM())) {
                 current = null;
+                skipped = null;
                 continue;
             }
             if (current != null && kept != null && p.distanceM() - kept.distanceM() < STEP_M) {
+                skipped = p;
                 continue;
             }
             if (current == null || metres(kept.lat(), kept.lon(), p.lat(), p.lon()) > MAX_GAP_M) {
@@ -70,6 +73,10 @@ record RunRoute(List<Segment> segments) {
             }
             current.add(p, startS);
             kept = p;
+            skipped = null;
+        }
+        if (current != null && skipped != null && skipped.distanceM() > kept.distanceM()) {
+            current.add(skipped, startS); // the finish itself, less than a step after the last point
         }
         segments.removeIf(s -> s.t().size() < 2);
         return segments.isEmpty() ? Optional.empty() : Optional.of(new RunRoute(segments));

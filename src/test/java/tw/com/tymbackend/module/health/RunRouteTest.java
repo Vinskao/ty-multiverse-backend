@@ -28,26 +28,27 @@ class RunRouteTest {
     }
 
     @Test
-    void cutsTheFirstAndLast300MetresBeforeAnythingIsStored() {
+    void keepsTheWholeRunFromItsStartToItsFinish() {
         var route = RunRoute.of(line(3000), List.of()).orElseThrow();
         var only = route.segments().get(0);
         assertEquals(1, route.segments().size());
-        assertTrue(only.d().get(0) >= 300, "start " + only.d().get(0));
-        assertTrue(only.d().get(only.d().size() - 1) <= 2700);
-        assertTrue(only.lon().get(0) >= lon(299));
-        assertTrue(only.lon().get(only.lon().size() - 1) <= lon(2701));
+        assertEquals(0, only.d().get(0));
+        assertEquals(3000, only.d().get(only.d().size() - 1), "the finish line, although it is less than 10 m after the point before it");
+        assertEquals(lon(0), only.lon().get(0), 1e-5);
+        assertEquals(lon(3000), only.lon().get(only.lon().size() - 1), 1e-5);
     }
 
     @Test
     void timeIsRelativeSoTheClockTimeIsNeverStored() {
         var t = RunRoute.of(line(3000), List.of()).orElseThrow().segments().get(0).t();
-        assertEquals(100, t.get(0), 5);
+        assertEquals(0, t.get(0));
+        assertEquals(1000, t.get(t.size() - 1));
     }
 
     @Test
     void keepsAboutOnePointEveryTenMetres() {
         int size = RunRoute.of(line(3000), List.of()).orElseThrow().segments().get(0).t().size();
-        assertTrue(size >= 190 && size <= 245, "size " + size);
+        assertTrue(size >= 240 && size <= 305, "size " + size);
     }
 
     @Test
@@ -63,7 +64,8 @@ class RunRouteTest {
 
     @Test
     void shortRunsAndRunsWithoutPositionsHaveNoRoute() {
-        assertTrue(RunRoute.of(line(900), List.of()).isEmpty());
+        assertTrue(RunRoute.of(line(90), List.of()).isEmpty(), "started by mistake");
+        assertTrue(RunRoute.of(line(400), List.of()).isPresent(), "one lap of a track is a run");
         assertTrue(RunRoute.of(List.of(), List.of()).isEmpty());
         assertTrue(RunRoute.of(line(3000), zone(1500, 5000)).isEmpty(), "a zone over the whole run leaves nothing");
     }

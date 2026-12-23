@@ -170,22 +170,22 @@ flowchart LR
 
 ## 公開路線（2026-12-22，推翻先前「不存路線」的決定）
 
-擁有者決定公開每一次跑步的路線，供首頁 3D 回放使用。原始座標只在解析 TCX 時留在記憶體，`RunRoute` 裁切後才寫入。上面各節寫的「不存座標」指統計用的 `TcxTrack` 與 `profile`，那部分不變。
+擁有者決定公開每一次跑步的路線，供首頁 3D 回放使用。原始座標只在解析 TCX 時留在記憶體，`RunRoute` 整理後才寫入。上面各節寫的「不存座標」指統計用的 `TcxTrack` 與 `profile`，那部分不變。
 
 ```mermaid
 flowchart LR
   A[TCX 上傳] --> B[HealthTcx：座標留在記憶體]
-  B --> C[RunRoute：頭尾各裁 300 m、去隱私圈、去時刻、每 10 m 一點]
+  B --> C[RunRoute：起點到終點全留，去隱私圈、去時刻、每 10 m 一點]
   C --> D[(health_run_route)]
   D --> E[/GET routes：全部清單，無座標/]
   D --> F[/GET routes/id：單次路線/]
 ```
 
-1. **跑步與健行**（`Running`、`Hiking`，另有 `Other`：部分 App 的 TCX 把健行寫成 Other）。騎車不存。不到 1 公里、或裁切後沒有剩下路段的不存。清單與單次回應都帶 `activity`。
+1. **跑步與健行**（`Running`、`Hiking`，另有 `Other`：部分 App 的 TCX 把健行寫成 Other）。騎車不存。不到 100 公尺（多半是誤按）的不存。**頭尾不裁切**（擁有者 2026-12-24 決定，取代先前各裁 300 公尺）：比賽從起點線開始記錄，自動裁掉會讓紀錄失真；想隱藏住家的人自己換地方按開始。之前存的路線仍缺頭尾，重新分享一次 TCX 就會補齊。清單與單次回應都帶 `activity`。
 2. **隱私圈（選用）**：環境變數 `HEALTH_ROUTE_PRIVATE_ZONES`，格式 `緯度,經度,半徑公尺;...`，放在 Secret `health-data-credentials`。圈內的點刪除，線段斷開、不補直線。格式錯誤時後端拒絕啟動，避免打錯字就公開了該藏的地方。只影響之後的上傳，舊路線要重新分享 TCX。
 3. **id 是亂數**：`source_id` 是開始時間的雜湊，可以窮舉反推，所以不公開。
 4. **存路線失敗不影響成績**：路線在另一張表、另一個交易，上傳回應的 `route` 是 `saved`、`none` 或 `failed`。
 5. **刪除單次**：`DELETE /health-data/routes/{id}`，標頭 `X-Health-Token`。再分享同一個 TCX 會重新建立。
 6. **舊的跑步**沒有路線，重新分享一次 TCX 就會補上，不會重複計算。
 
-測試：`RunRouteTest`（裁切、隱私圈、跳點、相對時間）、`HealthDataSecurityWebTest`（公開讀取、刪除要 token、存檔失敗不丟成績）。
+測試：`RunRouteTest`（起點與終點完整、隱私圈、跳點、相對時間）、`HealthDataSecurityWebTest`（公開讀取、刪除要 token、存檔失敗不丟成績）。

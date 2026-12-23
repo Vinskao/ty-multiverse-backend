@@ -242,11 +242,11 @@ class HealthDataSecurityWebTest {
     }
 
     @Test
-    void aRunUploadStoresOnlyTheTrimmedRoute() throws Exception {
+    void aRunUploadStoresTheWholeRoute() throws Exception {
         when(store.saveTcx(anyList())).thenReturn(List.of("key"));
         mvc.perform(post("/health-data/workout-tcx").header("X-Health-Token", "ingest-secret").content(runTcx(1000)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.route").value("saved"));
-        verify(store).saveRoute(eq("key"), argThat(r -> r.segments().get(0).d().get(0) >= 300));
+        verify(store).saveRoute(eq("key"), argThat(r -> r.segments().get(0).d().get(0) < 20));
     }
 
     @Test

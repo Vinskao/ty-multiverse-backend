@@ -65,7 +65,7 @@ class MyRunsWebTest {
         mvc.perform(put("/my-runs/" + ID + "/sharing").with(user()).contentType(MediaType.APPLICATION_JSON).content("{\"shared\":true}")).andExpect(status().isOk());
         mvc.perform(delete("/my-runs/" + ID).with(user())).andExpect(status().isNotFound());
         mvc.perform(get("/my-runs/" + UUID.randomUUID()).with(user())).andExpect(status().isNotFound());
-        verify(members).save(eq("user-sub"), any(), argThat(route -> route.segments().get(0).d().get(0) >= 300));
+        verify(members).save(eq("user-sub"), any(), argThat(route -> route.segments().get(0).d().get(0) < 20));
         verifyNoInteractions(founderStore);
     }
 
@@ -93,7 +93,7 @@ class MyRunsWebTest {
     @Test
     void aFileThatCannotBecomeAMapSaysWhy() throws Exception {
         mvc.perform(post("/my-runs").with(user()).content("not a tcx")).andExpect(status().isBadRequest());
-        mvc.perform(post("/my-runs").with(user()).content(HealthDataSecurityWebTest.runTcx(100))).andExpect(status().isUnprocessableEntity());   // 300 m: nothing left after trimming
+        mvc.perform(post("/my-runs").with(user()).content(HealthDataSecurityWebTest.runTcx(25))).andExpect(status().isUnprocessableEntity());   // 75 m: started by mistake
         when(members.save(any(), any(), any())).thenThrow(new MemberRunStore.Full());
         mvc.perform(post("/my-runs").with(user()).content(HealthDataSecurityWebTest.runTcx(1000))).andExpect(status().isConflict());
     }

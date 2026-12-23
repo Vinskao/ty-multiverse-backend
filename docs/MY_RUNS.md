@@ -1,7 +1,7 @@
 # 每個人自己的跑步地圖（/my-runs）
 
 ## 做什麼、何時觸發
-登入的使用者在網站 `/run` 上傳 TCX 檔，後端存下裁切過的路線與距離、時間、爬升，頁面畫成 3D 地圖。預設只有本人看得到，按「公開」的那一筆才有公開網址。
+登入的使用者在網站 `/run` 上傳 TCX 檔，後端存下從起點到終點的完整路線與距離、時間、爬升，頁面畫成 3D 地圖。預設只有本人看得到，按「公開」的那一筆才有公開網址。
 
 ## 架構圖
 ```mermaid
@@ -12,7 +12,7 @@ flowchart TD
     S[創辦人手機捷徑<br/>X-Health-Token] --> T
     C -->|是| T[TcxUpload]
     T --> H[(health_workout<br/>health_run_route<br/>首頁的創辦人紀錄)]
-    C -->|不是| V[檢查速度、裁掉頭尾 300 公尺]
+    C -->|不是| V[檢查速度是否合理]
     V --> U[(member_run<br/>以登入帳號編號分開)]
     U -->|本人| R[GET /my-runs]
     H -->|創辦人| R
@@ -26,12 +26,15 @@ flowchart TD
 - 之後若有第二個帳號拿到 `manage-users`，把創辦人的帳號編號設成 `HEALTH_OWNER_SUBJECT`（Secret `health-data-credentials`），就只認那一個。
 - 創辦人的路線本來就全部公開，所以沒有公開開關；刪除仍走 `DELETE /health-data/routes/{id}`。
 
+## 隱私由使用者決定
+不自動裁切、不改動使用者的紀錄。會員的紀錄預設不公開；公開前頁面寫明起點和終點也看得到。創辦人的紀錄一律公開，所以要藏的地方設隱私圈（`HEALTH_ROUTE_PRIVATE_ZONES`）或換地方按開始。
+
 ## 端點（全部要登入）
 | 端點 | 說明 |
 |---|---|
 | `GET /my-runs` | `{founder, runs}` |
 | `GET /my-runs/{id}` | 一筆的路線（含心率） |
-| `POST /my-runs` | 本文是 TCX 原檔，30 MiB 內。400 檔案或速度不對、409 滿 200 筆、422 沒有戶外路線或太短、429 一小時超過 30 次 |
+| `POST /my-runs` | 本文是 TCX 原檔，30 MiB 內。400 檔案或速度不對、409 滿 200 筆、422 沒有戶外路線或不到 100 公尺、429 一小時超過 30 次 |
 | `PUT /my-runs/{id}/sharing` | `{"shared": true}` |
 | `DELETE /my-runs/{id}`、`DELETE /my-runs` | 刪一筆、全部刪除 |
 
