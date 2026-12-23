@@ -56,6 +56,25 @@ class MemberRunStoreTest {
     }
 
     @Test
+    void aPhoneKeyOpensOnlyItsOwnersRecordsAndOnlyItsHashIsKept() {
+        String first = store.newPhoneKey("alice");
+        String bobs = store.newPhoneKey("bob");
+        assertThat(first).startsWith("tym_").hasSizeGreaterThan(40).isNotEqualTo(bobs);
+        assertThat(store.phoneKeyOwner(first)).contains("alice");
+        assertThat(store.phoneKeyOwner(bobs)).contains("bob");
+        assertThat(db.queryForList("select key_hash from member_phone_key", String.class)).hasSize(2).doesNotContain(first, bobs);
+        String second = store.newPhoneKey("alice");   // a new one replaces the old one
+        assertThat(store.phoneKeyOwner(first)).isEmpty();
+        assertThat(store.phoneKeyOwner(second)).contains("alice");
+        store.dropPhoneKey("alice");
+        assertThat(store.phoneKeyOwner(second)).isEmpty();
+        assertThat(store.hasPhoneKey("alice")).isFalse();
+        assertThat(store.hasPhoneKey("bob")).isTrue();
+        assertThat(store.phoneKeyOwner(null)).isEmpty();
+        assertThat(store.phoneKeyOwner("")).isEmpty();
+    }
+
+    @Test
     void aRunIsPublicOnlyWhileItIsSharedAndThenWithoutHeartRate() {
         UUID id = store.save("alice", run("k1", 5000, 1500), some());
         assertThat(store.shared(id)).isEmpty();

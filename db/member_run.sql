@@ -22,3 +22,9 @@ ALTER TABLE member_run ADD COLUMN IF NOT EXISTS best_5k_s double precision;
 ALTER TABLE member_run ADD COLUMN IF NOT EXISTS avg_hr double precision;
 ALTER TABLE member_run ADD COLUMN IF NOT EXISTS max_hr double precision;
 ALTER TABLE member_run ADD COLUMN IF NOT EXISTS profile text;
+-- 2026-12-24: one upload key per member for the iPhone shortcut; only the SHA-256 of the key is kept.
+CREATE TABLE IF NOT EXISTS member_phone_key (
+    subject varchar(64) PRIMARY KEY,
+    key_hash varchar(64) NOT NULL UNIQUE,
+    created_at timestamp DEFAULT current_timestamp NOT NULL
+);

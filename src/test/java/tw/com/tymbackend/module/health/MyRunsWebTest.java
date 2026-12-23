@@ -47,6 +47,7 @@ class MyRunsWebTest {
     void everythingNeedsASignIn() throws Exception {
         for (var call : List.of(get("/my-runs"), get("/my-runs/stats"), get("/my-runs/" + ID), post("/my-runs").content(HealthDataSecurityWebTest.runTcx(1000)), delete("/my-runs/" + ID), delete("/my-runs"),
                 put("/my-runs/" + ID + "/sharing").contentType(MediaType.APPLICATION_JSON).content("{\"shared\":true}"),
+                post("/my-runs/phone-key"), delete("/my-runs/phone-key"), post("/my-runs").header("X-Upload-Key", "tym_good").content(HealthDataSecurityWebTest.runTcx(1000)),
                 post("/my-runs").header("X-Health-Token", "ingest-secret").content(HealthDataSecurityWebTest.runTcx(1000)))) {
             mvc.perform(call).andExpect(status().isUnauthorized());
         }
@@ -69,6 +70,35 @@ class MyRunsWebTest {
         mvc.perform(get("/my-runs/" + UUID.randomUUID()).with(user())).andExpect(status().isNotFound());
         verify(members).save(eq("user-sub"), any(), argThat(route -> route.orElseThrow().segments().get(0).d().get(0) < 20));
         verifyNoInteractions(founderStore);
+    }
+
+    @Test
+    void aPhoneShortcutSavesIntoTheRecordsOfTheKeysOwner() throws Exception {
+        when(members.phoneKeyOwner("tym_good")).thenReturn(Optional.of("user-sub"));
+        when(members.save(eq("user-sub"), any(), any())).thenReturn(ID);
+        mvc.perform(post("/my-runs/phone").header("X-Upload-Key", " tym_good ").content(HealthDataSecurityWebTest.runTcx(1000))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.route").value("saved")).andExpect(jsonPath("$.data.km").value(3.0)).andExpect(jsonPath("$.data.activity").value("Running"));
+        verify(members).save(eq("user-sub"), any(), any());
+        mvc.perform(post("/my-runs/phone").header("X-Upload-Key", "tym_wrong").content(HealthDataSecurityWebTest.runTcx(1000))).andExpect(status().isUnauthorized());
+        mvc.perform(post("/my-runs/phone").content(HealthDataSecurityWebTest.runTcx(1000))).andExpect(status().isUnauthorized());
+        for (var call : List.of(get("/my-runs"), delete("/my-runs"), get("/my-runs/" + ID))) {
+            mvc.perform(call.header("X-Upload-Key", "tym_good")).andExpect(status().isUnauthorized());   // the key can only add
+        }
+        verify(members, times(1)).save(any(), any(), any());
+        verifyNoInteractions(founderStore);
+    }
+
+    @Test
+    void aMemberMakesAndStopsTheirOwnPhoneKeyAndTheFounderKeepsTheExistingShortcut() throws Exception {
+        when(members.newPhoneKey("user-sub")).thenReturn("tym_new");
+        mvc.perform(post("/my-runs/phone-key").with(user())).andExpect(status().isOk()).andExpect(jsonPath("$.data.key").value("tym_new"))
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")));
+        mvc.perform(delete("/my-runs/phone-key").with(user())).andExpect(status().isOk());
+        verify(members).dropPhoneKey("user-sub");
+        when(members.hasPhoneKey("user-sub")).thenReturn(true);
+        mvc.perform(get("/my-runs").with(user())).andExpect(jsonPath("$.data.phoneKey").value(true));
+        mvc.perform(post("/my-runs/phone-key").with(admin())).andExpect(status().isConflict());
+        verify(members, times(1)).newPhoneKey(any());
     }
 
     @Test

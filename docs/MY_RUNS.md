@@ -17,6 +17,10 @@ flowchart TD
     U -->|本人| R[GET /my-runs]
     U -->|本人| S[GET /my-runs/stats<br/>MemberStats 計算]
     H -->|創辦人| R
+    I[會員的 iPhone 捷徑<br/>X-Upload-Key] --> A[前端 /api/my-runs]
+    A --> K{金鑰的雜湊屬於哪位會員}
+    K -->|找到| V
+    K -->|找不到| X[401，不讀檔案]
     U -->|按了公開，去掉心率| O[GET /health-data/routes/編號]
     H --> O
 ```
@@ -39,6 +43,15 @@ flowchart TD
 | `POST /my-runs` | 本文是 TCX 原檔，30 MiB 內。400 檔案或速度不對、409 滿 200 筆、422 不到 100 公尺也不到 5 分鐘、429 一小時超過 30 次 |
 | `PUT /my-runs/{id}/sharing` | `{"shared": true}` |
 | `DELETE /my-runs/{id}`、`DELETE /my-runs` | 刪一筆、全部刪除 |
+
+| `POST /my-runs/phone-key` | 產生手機捷徑用的上傳金鑰，只在這次回應出現；再按一次會換新，舊的立刻失效。創辦人回 409（手機已有自己的捷徑） |
+| `DELETE /my-runs/phone-key` | 停用金鑰 |
+| `POST /my-runs/phone` | 唯一不用登入的一個：標題 `X-Upload-Key`，本文是 TCX 原檔。限制與 `POST /my-runs` 相同，金鑰不對回 401 |
+
+## 手機捷徑的上傳金鑰（2026-12-24）
+- 登入憑證幾分鐘就過期，捷徑沒辦法用，所以每位會員各有一把金鑰（表 `member_phone_key`，只存 SHA-256）。
+- 金鑰只能「新增運動到自己的紀錄」，不能讀、不能刪、不能公開；外洩時按「停用」或重新產生就失效。
+- 開發方法：先寫「金鑰只開自己的紀錄」「換新後舊的失效」「拿金鑰讀清單要 401」三個測試，再寫程式。先確認金鑰才讀檔案，避免陌生人用大檔案佔住伺服器。
 
 ## 開發方法（2026-12-24）
 1. 不把會員資料放進 `health_workout`：那張表餵首頁統計、個人紀錄與預測，混在一起只要漏一個條件就會外洩。

@@ -28,6 +28,7 @@ class MemberRunStore {
     static final class Full extends RuntimeException {}
 
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(MemberRunStore.class);
+    private static final java.security.SecureRandom RANDOM = new java.security.SecureRandom();
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String COLUMNS = """
             select cast(id as varchar) as "id", cast(day as varchar) as "day", distance_m / 1000 as "km", duration_s as "seconds",
@@ -65,6 +66,7 @@ class MemberRunStore {
             for (String column : DETAILS) {
                 db.execute("alter table member_run add column if not exists " + column + (column.equals("profile") ? " text" : " double precision"));
             }
+            db.execute("create table if not exists member_phone_key (subject varchar(64) primary key, key_hash varchar(64) not null unique, created_at timestamp default current_timestamp not null)");
         } catch (RuntimeException failed) {
             LOG.error("member_run table is missing and could not be created; apply db/member_run.sql", failed);
         }
@@ -148,6 +150,38 @@ class MemberRunStore {
 
     int deleteAll(String subject) {
         return db.update("delete from member_run where subject = ?", subject);
+    }
+
+    /** A key for the member's iPhone shortcut. It is shown once; only its hash is kept, and a new one replaces the old one. */
+    @Transactional
+    String newPhoneKey(String subject) {
+        byte[] random = new byte[32];
+        RANDOM.nextBytes(random);
+        String key = "tym_" + java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(random);
+        dropPhoneKey(subject);
+        db.update("insert into member_phone_key(subject, key_hash) values (?, ?)", subject, hash(key));
+        return key;
+    }
+
+    Optional<String> phoneKeyOwner(String key) {
+        return key == null || key.isBlank() ? Optional.empty()
+                : db.queryForList("select subject from member_phone_key where key_hash = ?", String.class, hash(key)).stream().findFirst();
+    }
+
+    boolean hasPhoneKey(String subject) {
+        return !db.queryForList("select subject from member_phone_key where subject = ?", String.class, subject).isEmpty();
+    }
+
+    void dropPhoneKey(String subject) {
+        db.update("delete from member_phone_key where subject = ?", subject);
+    }
+
+    private static String hash(String key) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(key.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private Optional<Map<String, Object>> read(String where, boolean heartRate, Object... args) {

@@ -11,7 +11,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -53,7 +56,7 @@ class MyRunsController {
         String subject = subject(user);
         boolean isFounder = founder.matches(user);
         return BackendApiResponse.success("我的跑步", Map.of("founder", isFounder, "runs", isFounder ? founderStore.routes() : members.list(subject),
-                "others", isFounder ? List.of() : members.withoutRoute(subject)));
+                "others", isFounder ? List.of() : members.withoutRoute(subject), "phoneKey", !isFounder && members.hasPhoneKey(subject)));
     }
 
     /** The member's own figures. The founder's are the public /health-data/summary, so there is one set of them. */
@@ -76,6 +79,34 @@ class MyRunsController {
         if (founder.matches(user)) {
             return BackendApiResponse.success("saved", founderUpload.store(request.getInputStream()));
         }
+        return BackendApiResponse.success("saved", saveFor(subject, request));
+    }
+
+    /** From the member's own iPhone shortcut. The key names the member and can only add workouts; it is checked before the file is read. */
+    @PostMapping("/phone")
+    BackendApiResponse<Map<String, Object>> uploadFromPhone(@RequestHeader(name = "X-Upload-Key", required = false) String key, HttpServletRequest request) throws IOException {
+        String subject = members.phoneKeyOwner(key == null ? null : key.strip()).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        limit(subject);
+        return BackendApiResponse.success("saved", saveFor(subject, request));
+    }
+
+    /** The key is in this answer only. The founder's phone already has its own shortcut into the same records. */
+    @PostMapping("/phone-key")
+    ResponseEntity<BackendApiResponse<Map<String, Object>>> newPhoneKey(Authentication user) {
+        String subject = subject(user);
+        if (founder.matches(user)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The founder's phone has its own shortcut");
+        }
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(BackendApiResponse.success("上傳金鑰", Map.of("key", members.newPhoneKey(subject))));
+    }
+
+    @DeleteMapping("/phone-key")
+    BackendApiResponse<Map<String, Object>> stopPhoneKey(Authentication user) {
+        members.dropPhoneKey(subject(user));
+        return BackendApiResponse.success("deleted", Map.of("deleted", 1));
+    }
+
+    private Map<String, Object> saveFor(String subject, HttpServletRequest request) throws IOException {
         List<HealthTcx.Parsed> rows;
         try {
             rows = HealthTcx.parseDetailed(TcxUpload.capped(request.getInputStream()));
@@ -99,6 +130,8 @@ class MyRunsController {
                 saved.put("id", members.save(subject, row, route).toString());
                 saved.put("route", route.isPresent() ? "saved" : "none");
                 saved.put("day", workout.day().toString());
+                saved.put("activity", workout.activity());
+                saved.put("km", Math.round(metres / 10) / 100.0);
             } catch (MemberRunStore.Full full) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Run limit reached");
             }
@@ -106,7 +139,7 @@ class MyRunsController {
         if (saved.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Too short");
         }
-        return BackendApiResponse.success("saved", saved);
+        return saved;
     }
 
     @PutMapping("/{id}/sharing")
