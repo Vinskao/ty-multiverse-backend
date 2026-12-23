@@ -34,10 +34,7 @@ public class HealthDataController {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(HealthDataController.class);
     private static final int MAX_BATCH = 1000;
     private static final int MAX_BODY = 20_000;
-    private static final long MAX_TCX = 30L * 1024 * 1024;
     /** The daily activity totals the shortcuts send; these are public together with the running statistics. */
-    /** On foot, outdoors: runs and hikes get a public route. "Other" is what some apps call a hike in TCX. Rides are left out (far longer, and the same trimming would not hide much). */
-    private static final List<String> ROUTE_ACTIVITIES = List.of("Running", "Hiking", "Other");
     private static final List<String> CHARTED = List.of("StepCount", "DistanceWalkingRunning", "FlightsClimbed", "AppleExerciseTime", "ActiveEnergyBurned");
     private static final List<String> WALKING = List.of("StepCount", "DistanceWalkingRunning");
     private static final LocalDate EARLIEST = LocalDate.of(2000, 1, 1);
@@ -46,15 +43,16 @@ public class HealthDataController {
     private final HealthDataStore store;
     private final byte[] token;
     private final PalaisReadGuard guard;
-    private final List<RunRoute.Zone> privateZones;
+    private final TcxUpload upload;
+    private final MemberRunStore members;
 
     HealthDataController(HealthDataStore store, PalaisReadGuard guard,
-                         @Value("${health-data.ingest-token:}") String token,
-                         @Value("${health-data.route-private-zones:${HEALTH_ROUTE_PRIVATE_ZONES:}}") String privateZones) {
+                         TcxUpload upload, MemberRunStore members, @Value("${health-data.ingest-token:}") String token) {
         this.store = store;
         this.token = token.getBytes(StandardCharsets.UTF_8);
         this.guard = guard;
-        this.privateZones = RunRoute.zones(privateZones);
+        this.upload = upload;
+        this.members = members;
     }
 
     @PostMapping("/workouts")
@@ -138,61 +136,7 @@ public class HealthDataController {
     public BackendApiResponse<Map<String, Object>> workoutTcx(@RequestHeader(value = "X-Health-Token", required = false) String given,
                                                              HttpServletRequest request) throws IOException {
         authorize(given);
-        List<HealthTcx.Parsed> rows;
-        try {
-            rows = HealthTcx.parseDetailed(new CappedInput(request.getInputStream(), MAX_TCX));
-        } catch (IllegalArgumentException invalid) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid.getMessage());
-        }
-        check(rows.stream().allMatch(r -> day(r.workout().day()) && optional(r.workout().distanceM())));
-        // A speed that cannot be real (a GPS jump) is refused, not stored. A real workout that merely has a bad timer is kept.
-        for (var row : rows) {
-            var w = row.workout();
-            var refused = HealthPlausibility.check(w.activity(), w.distanceM() == null ? 0 : w.distanceM(), row.detail().track().movingM(),
-                    row.detail().track().movingS(), w.durationS(), store.movingSpeedsKmh(w.activity()));
-            if (refused.isPresent()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, refused.get());
-            }
-        }
-        String route = saveRoutes(rows, store.saveTcx(rows));
-        var first = rows.get(0).workout();
-        var track = rows.get(0).detail().track();
-        store.recordIngest("workout-tcx", rows.size(), first.activity() + " " + first.day());
-        // The Shortcut shows this as a notification, so the numbers worth eyeballing are in it.
-        var result = new java.util.LinkedHashMap<String, Object>();
-        result.put("saved", rows.size());
-        result.put("activity", first.activity());
-        result.put("kind", rows.get(0).detail().kind());
-        result.put("day", first.day().toString());
-        result.put("distanceM", first.distanceM());
-        result.put("durationS", first.durationS());
-        result.put("movingS", track.movingS() == null ? null : Math.round(track.movingS()));
-        result.put("movingM", track.movingM() == null ? null : Math.round(track.movingM()));
-        result.put("avgHr", track.avgHr() == null ? null : Math.round(track.avgHr()));
-        result.put("maxHr", track.maxHr());
-        result.put("ascentM", track.ascentM() == null ? null : Math.round(track.ascentM()));
-        result.put("route", route);
-        return BackendApiResponse.success("saved", result);
-    }
-
-    /** Best effort: the workout is already saved, so a route problem is reported in the answer instead of failing the upload. */
-    private String saveRoutes(List<HealthTcx.Parsed> rows, List<String> keys) {
-        String result = "none";
-        for (int i = 0; i < Math.min(rows.size(), keys.size()); i++) {
-            var row = rows.get(i);
-            var route = ROUTE_ACTIVITIES.contains(row.workout().activity()) ? RunRoute.of(row.path(), privateZones) : java.util.Optional.<RunRoute>empty();
-            if (route.isEmpty()) {
-                continue;
-            }
-            try {
-                store.saveRoute(keys.get(i), route.get());
-                result = "failed".equals(result) ? result : "saved";
-            } catch (RuntimeException failed) {
-                LOG.error("Run route was not stored", failed);
-                result = "failed";
-            }
-        }
-        return result;
+        return BackendApiResponse.success("saved", upload.store(request.getInputStream()));
     }
 
     /** Every run or hike that has a route, newest first; the positions are only in the single-run answer. */
@@ -201,9 +145,10 @@ public class HealthDataController {
         return BackendApiResponse.success("路線清單", store.routes());
     }
 
+    /** One of the routes above, or the run of a member who chose to share it (docs/MY_RUNS.md). */
     @GetMapping("/routes/{id}")
     public BackendApiResponse<Map<String, Object>> route(@PathVariable java.util.UUID id) {
-        return BackendApiResponse.success("路線", store.route(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+        return BackendApiResponse.success("路線", store.route(id).or(() -> members.shared(id)).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
     }
 
     @DeleteMapping("/routes/{id}")
@@ -273,7 +218,7 @@ public class HealthDataController {
     }
 
     // One day ahead is allowed: the phone's time zone may be east of Taipei.
-    private static boolean day(LocalDate value) {
+    static boolean day(LocalDate value) {
         return value != null && !value.isBefore(EARLIEST) && !value.isAfter(LocalDate.now(ZONE).plusDays(1));
     }
 
@@ -281,42 +226,7 @@ public class HealthDataController {
         return value == null || Double.isFinite(value);
     }
 
-    private static boolean optional(Double value) {
+    static boolean optional(Double value) {
         return finite(value) && (value == null || value >= 0);
-    }
-
-    /** Streams the upload but refuses anything over the limit, so a huge body cannot fill the pod's memory. */
-    private static final class CappedInput extends java.io.FilterInputStream {
-        private long left;
-
-        CappedInput(java.io.InputStream in, long limit) {
-            super(in);
-            this.left = limit;
-        }
-
-        @Override
-        public int read() throws IOException {
-            int b = super.read();
-            if (b >= 0) {
-                spend(1);
-            }
-            return b;
-        }
-
-        @Override
-        public int read(byte[] buffer, int off, int len) throws IOException {
-            int n = super.read(buffer, off, len);
-            if (n > 0) {
-                spend(n);
-            }
-            return n;
-        }
-
-        private void spend(long n) {
-            left -= n;
-            if (left < 0) {
-                throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "TCX 檔案過大");
-            }
-        }
     }
 }

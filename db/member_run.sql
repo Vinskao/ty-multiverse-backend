@@ -1,0 +1,15 @@
+-- Runs of signed-in members (docs/MY_RUNS.md). The backend creates this table at start; apply by hand only if its account may not.
+-- subject is the Keycloak user id. The route is trimmed by RunRoute before it is stored; no start time is kept (source_id is a hash).
+CREATE TABLE IF NOT EXISTS member_run (
+    id uuid PRIMARY KEY,
+    subject varchar(64) NOT NULL,
+    source_id varchar(64) NOT NULL,
+    activity varchar(40) NOT NULL,
+    day date NOT NULL,
+    distance_m double precision NOT NULL,
+    duration_s double precision NOT NULL,
+    ascent_m double precision,
+    route text NOT NULL,
+    shared boolean DEFAULT false NOT NULL,
+    UNIQUE (subject, source_id)
+);

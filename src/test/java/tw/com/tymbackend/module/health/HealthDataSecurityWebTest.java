@@ -24,7 +24,7 @@ import tw.com.tymbackend.core.config.security.SecurityConfig;
 import tw.com.tymbackend.module.palais.PalaisReadGuard;
 
 @WebMvcTest(HealthDataController.class)
-@ContextConfiguration(classes = { HealthDataController.class, SecurityConfig.class, WebConfig.class })
+@ContextConfiguration(classes = { HealthDataController.class, TcxUpload.class, SecurityConfig.class, WebConfig.class })
 @TestPropertySource(properties = {
         "keycloak.auth-server-url=http://localhost:1/auth", "keycloak.realm=test", "project.env=platform",
         "health-data.ingest-token=ingest-secret"
@@ -37,6 +37,7 @@ class HealthDataSecurityWebTest {
     @Autowired private MockMvc mvc;
     @MockBean private HealthDataStore store;
     @MockBean private PalaisReadGuard guard;
+    @MockBean private MemberRunStore members;
 
     @Test
     void writesNeedTheIngestToken() throws Exception {
@@ -224,7 +225,7 @@ class HealthDataSecurityWebTest {
         verify(store, never()).overview(any());
     }
 
-    private static String runTcx(int seconds) {
+    static String runTcx(int seconds) {
         return tcx("Running", seconds, 3);
     }
 

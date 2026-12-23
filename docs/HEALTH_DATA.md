@@ -20,6 +20,8 @@ flowchart LR
     G --> F["首頁：完整技術能力與工具"]
 ```
 
+會員自己的跑步另存在 `member_run`，見 [MY_RUNS.md](MY_RUNS.md)。
+
 ## 憑證
 `HEALTH_INGEST_TOKEN`：K8s Secret `health-data-credentials`（deployment 以 envFrom 讀取，optional）。未設定時一律拒絕寫入。
 
