@@ -181,7 +181,7 @@ public class AsyncMessageService {
 
         sendMessage(RabbitMQConfig.PEOPLE_INSERT_QUEUE, message);
 
-        logger.info("發送新增角色請求到 RabbitMQ: requestId={}, people={}", requestId, people);
+        logger.info("發送新增角色請求到 RabbitMQ: requestId={}, name={}", requestId, people.getName());
 
         return requestId;
     }
@@ -203,7 +203,7 @@ public class AsyncMessageService {
 
         sendMessage(RabbitMQConfig.PEOPLE_UPDATE_QUEUE, message);
 
-        logger.info("發送角色更新請求到 RabbitMQ: requestId={}, people={}", requestId, people);
+        logger.info("發送角色更新請求到 RabbitMQ: requestId={}, name={}", requestId, people.getName());
 
         return requestId;
     }
