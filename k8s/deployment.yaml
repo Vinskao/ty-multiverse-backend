@@ -67,6 +67,7 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       imagePullSecrets:
+      - name: ghcr-credentials
       - name: dockerhub-credentials
       affinity:
         podAntiAffinity:
@@ -93,7 +94,7 @@ spec:
           allowPrivilegeEscalation: false
           capabilities:
             drop: ["ALL"]
-        image: docker.io/papakao/ty-multiverse-backend:latest
+        image: ghcr.io/vinskao/ty-multiverse-backend:latest
         imagePullPolicy: Always
         ports:
         - containerPort: 8080

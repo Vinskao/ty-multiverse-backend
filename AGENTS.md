@@ -339,10 +339,10 @@ mvn spring-boot:run
 ## Docker 建置
 
 ```bash
-docker build -t papakao/ty-multiverse-backend:latest .
+docker build -t ghcr.io/vinskao/ty-multiverse-backend:latest .
 
 # Multi-platform（ARM64）
-docker buildx build --platform linux/arm64 -t papakao/ty-multiverse-backend:latest --push .
+docker buildx build --platform linux/arm64 -t ghcr.io/vinskao/ty-multiverse-backend:latest --push .
 ```
 
 ## 中間件配置
