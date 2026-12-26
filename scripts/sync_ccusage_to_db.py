@@ -29,7 +29,7 @@ import shutil
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 import urllib.request
 import urllib.error
@@ -171,6 +171,10 @@ def sync(since: Optional[datetime], dry_run: bool) -> dict:
     for day in daily_data:
         period = day.get("period", "")
         if not period:
+            continue
+
+        # 後端不更新已存在的日子（409），所以當天還沒結束就不送，隔天再送完整數字
+        if period >= date.today().isoformat():
             continue
 
         ts = datetime.fromisoformat(f"{period}T00:00:00+00:00")

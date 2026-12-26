@@ -36,3 +36,17 @@ flowchart TD
 ## 開發方法
 
 工作排程安裝器從目前使用者的 PATH 解析 `npm.cmd`，並將其絕對路徑傳給更新腳本，避免排程工作依賴互動式 shell 的 PATH。更新腳本檢查 npm 執行結果、記錄輸出與版本，失敗時保留非零錯誤並寫入同一記錄檔。排程使用目前使用者的互動式登入權杖、每週日 03:00 觸發，並啟用 missed-run recovery；安裝器可重複執行以更新既有排程。
+
+## 用量回報
+
+排程「TY Multiverse AI Usage Sync」執行 `run_windows_ccusage_sync.ps1`，經網站送出每日用量。只送已結束的日子，因為後端不會更新已存在的日子。失敗時排程的上次結果不是 0。
+
+```mermaid
+flowchart LR
+    A[ccusage 每日用量] --> B{那一天結束了？}
+    B -->|還沒| C[下次再送]
+    B -->|是| D[送到網站 /tymb/ai-usage]
+    D --> E[(資料庫，已存在就略過)]
+```
+
+金鑰放在使用者環境變數 `AI_USAGE_INGEST_TOKEN`；叢集換金鑰後，每台電腦都要一起換。開發時先跑 `--dry-run`，測試為 `python -m unittest discover -s scripts/tests`。

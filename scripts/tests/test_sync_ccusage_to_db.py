@@ -33,6 +33,18 @@ def day(period, models):
     return {"period": period, "modelBreakdowns": [{"modelName": m, "inputTokens": 1, "outputTokens": 1} for m in models]}
 
 
+class FinishedDaysTest(unittest.TestCase):
+    """The backend answers 409 to a day it already has, so a day sent before it is over would keep its morning figures."""
+
+    def test_sync_Should_LeaveOutTheDayThatIsStillRunning(self):
+        today = sync_mod.date.today()
+        days = [day((today - sync_mod.timedelta(days=1)).isoformat(), ["claude-a"]), day(today.isoformat(), ["claude-a"])]
+        with mock.patch.object(sync_mod, "run_ccusage", return_value=days), \
+                mock.patch.object(sync_mod, "post_usage", return_value=201) as post, redirect_stdout(io.StringIO()):
+            sync_mod.sync(since=None, dry_run=False)
+        self.assertEqual([call.args[0]["calledAt"][:10] for call in post.call_args_list], [days[0]["period"]])
+
+
 class PostUsageRetryTest(unittest.TestCase):
 
     def post(self, side_effect):

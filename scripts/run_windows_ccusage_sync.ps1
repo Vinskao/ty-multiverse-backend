@@ -15,4 +15,7 @@ if (-not $env:AI_USAGE_SOURCE_DEVICE) {
     $env:AI_USAGE_SOURCE_DEVICE = $env:COMPUTERNAME
 }
 
-python "$PSScriptRoot\sync_ccusage_direct_db.py"
+# Through the website: this PC cannot reach the database.
+# Failures must show in Task Scheduler, so pass the exit code on.
+python "$PSScriptRoot\sync_ccusage_to_db.py"
+exit $LASTEXITCODE
