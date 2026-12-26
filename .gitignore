@@ -91,3 +91,4 @@ docker-compose.override.yml
 
 
 migrate_aiven_to_neon.sh
+__pycache__/
