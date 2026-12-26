@@ -46,13 +46,13 @@ docker compose logs -f
 ### RabbitMQ 管理界面
 - **URL**: http://localhost:15672
 - **用戶名**: admin
-- **密碼**: admin123
+- **密碼**: 自己在 `infra/.env` 設定的 `RABBITMQ_LOCAL_PASSWORD`
 
 ### RabbitMQ (MQ連線)
 - **主機**: localhost
 - **端口**: 5672
 - **用戶名**: admin
-- **密碼**: admin123
+- **密碼**: 自己在 `infra/.env` 設定的 `RABBITMQ_LOCAL_PASSWORD`
 - **虛擬主機**: /
 
 ### Redis

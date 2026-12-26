@@ -113,76 +113,7 @@ pipeline {
                                 echo "Error: Dockerfile not found!"
                                 exit 1
                             fi
-                            # 創建配置目錄
-                            mkdir -p src/main/resources/env
                         '''
-                        withCredentials([
-                            string(credentialsId: 'SPRING_DATASOURCE_URL', variable: 'SPRING_DATASOURCE_URL'),
-                            string(credentialsId: 'SPRING_DATASOURCE_USERNAME', variable: 'SPRING_DATASOURCE_USERNAME'),
-                            string(credentialsId: 'SPRING_DATASOURCE_PASSWORD', variable: 'SPRING_DATASOURCE_PASSWORD'),
-                            string(credentialsId: 'SPRING_PEOPLE_DATASOURCE_URL', variable: 'SPRING_PEOPLE_DATASOURCE_URL'),
-                            string(credentialsId: 'SPRING_PEOPLE_DATASOURCE_USERNAME', variable: 'SPRING_PEOPLE_DATASOURCE_USERNAME'),
-                            string(credentialsId: 'SPRING_PEOPLE_DATASOURCE_PASSWORD', variable: 'SPRING_PEOPLE_DATASOURCE_PASSWORD'),
-                            string(credentialsId: 'REDIS_HOST', variable: 'REDIS_HOST'),
-                            string(credentialsId: 'REDIS_CUSTOM_PORT', variable: 'REDIS_CUSTOM_PORT'),
-                            string(credentialsId: 'REDIS_PASSWORD', variable: 'REDIS_PASSWORD'),
-                            string(credentialsId: 'REDIS_QUEUE_TYMB', variable: 'REDIS_QUEUE_TYMB'),
-                            string(credentialsId: 'PUBLIC_TYMB_URL', variable: 'PUBLIC_TYMB_URL'),
-                            string(credentialsId: 'PUBLIC_FRONTEND_URL', variable: 'PUBLIC_FRONTEND_URL'),
-                            string(credentialsId: 'AI_USAGE_INGEST_TOKEN', variable: 'AI_USAGE_INGEST_TOKEN'),
-                            string(credentialsId: 'KEYCLOAK_AUTH_SERVER_URL', variable: 'KEYCLOAK_AUTH_SERVER_URL'),
-                            string(credentialsId: 'PUBLIC_REALM', variable: 'PUBLIC_REALM'),
-                            string(credentialsId: 'PUBLIC_CLIENT_ID', variable: 'PUBLIC_CLIENT_ID'),
-                            string(credentialsId: 'KEYCLOAK_CREDENTIALS_SECRET', variable: 'KEYCLOAK_CREDENTIALS_SECRET'),
-                            string(credentialsId: 'RABBITMQ_HOST', variable: 'RABBITMQ_HOST'),
-                            string(credentialsId: 'RABBITMQ_PORT', variable: 'RABBITMQ_PORT'),
-                            string(credentialsId: 'RABBITMQ_USERNAME', variable: 'RABBITMQ_USERNAME'),
-                            string(credentialsId: 'RABBITMQ_PASSWORD', variable: 'RABBITMQ_PASSWORD'),
-                            string(credentialsId: 'RABBITMQ_VIRTUAL_HOST', variable: 'RABBITMQ_VIRTUAL_HOST')
-                        ]) {
-                            sh '''
-                                cat > src/main/resources/env/platform.properties <<EOL
-                                env=platform
-                                spring.profiles.active=platform
-                                PROJECT_ENV=platform
-                                # Primary datasource configuration
-                                SPRING_DATASOURCE_URL=${SPRING_DATASOURCE_URL}
-                                SPRING_DATASOURCE_USERNAME=${SPRING_DATASOURCE_USERNAME}
-                                SPRING_DATASOURCE_PASSWORD=${SPRING_DATASOURCE_PASSWORD}
-                                # People datasource configuration
-                                SPRING_PEOPLE_DATASOURCE_URL=${SPRING_PEOPLE_DATASOURCE_URL}
-                                SPRING_PEOPLE_DATASOURCE_USERNAME=${SPRING_PEOPLE_DATASOURCE_USERNAME}
-                                SPRING_PEOPLE_DATASOURCE_PASSWORD=${SPRING_PEOPLE_DATASOURCE_PASSWORD}
-                                # People datasource tokens for resource filtering
-                                PEOPLE_DATASOURCE_URL=${SPRING_PEOPLE_DATASOURCE_URL}
-                                PEOPLE_DATASOURCE_USERNAME=${SPRING_PEOPLE_DATASOURCE_USERNAME}
-                                PEOPLE_DATASOURCE_PASSWORD=${SPRING_PEOPLE_DATASOURCE_PASSWORD}
-                                server.port=8080
-                                logging.level.root=DEBUG
-                                logging.level.org.springframework=DEBUG
-                                PUBLIC_TYMB_URL=${PUBLIC_TYMB_URL}
-                                PUBLIC_FRONTEND_URL=${PUBLIC_FRONTEND_URL}
-                                AI_USAGE_INGEST_TOKEN=${AI_USAGE_INGEST_TOKEN}
-                                KEYCLOAK_AUTH_SERVER_URL=${KEYCLOAK_AUTH_SERVER_URL}
-                                PUBLIC_REALM=${PUBLIC_REALM}
-                                PUBLIC_CLIENT_ID=${PUBLIC_CLIENT_ID}
-                                KEYCLOAK_CREDENTIALS_SECRET=${KEYCLOAK_CREDENTIALS_SECRET}
-                                REDIS_HOST=${REDIS_HOST}
-                                REDIS_CUSTOM_PORT=${REDIS_CUSTOM_PORT}
-                                REDIS_PASSWORD=${REDIS_PASSWORD}
-                                REDIS_QUEUE_TYMB=${REDIS_QUEUE_TYMB}
-                                # 明确禁用people-datasource
-                                SPRING_PEOPLE_DATASOURCE_ENABLED=false
-                                # RabbitMQ 配置 - 使用 Jenkins 憑證變數
-                                RABBITMQ_ENABLED=true
-                                RABBITMQ_HOST=${RABBITMQ_HOST}
-                                RABBITMQ_PORT=${RABBITMQ_PORT}
-                                RABBITMQ_USERNAME=${RABBITMQ_USERNAME}
-                                RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
-                                RABBITMQ_VIRTUAL_HOST=${RABBITMQ_VIRTUAL_HOST}
-                                EOL
-                            '''
-                        }
                     }
                 }
             }
@@ -359,21 +290,16 @@ EOF
                     withCredentials([
                         string(credentialsId: 'SPRING_DATASOURCE_URL', variable: 'SPRING_DATASOURCE_URL'),
                         string(credentialsId: 'SPRING_DATASOURCE_USERNAME', variable: 'SPRING_DATASOURCE_USERNAME'),
-                        string(credentialsId: 'SPRING_DATASOURCE_PASSWORD', variable: 'SPRING_DATASOURCE_PASSWORD'),
                         string(credentialsId: 'SPRING_PEOPLE_DATASOURCE_URL', variable: 'SPRING_PEOPLE_DATASOURCE_URL'),
                         string(credentialsId: 'SPRING_PEOPLE_DATASOURCE_USERNAME', variable: 'SPRING_PEOPLE_DATASOURCE_USERNAME'),
-                        string(credentialsId: 'SPRING_PEOPLE_DATASOURCE_PASSWORD', variable: 'SPRING_PEOPLE_DATASOURCE_PASSWORD'),
                         string(credentialsId: 'REDIS_HOST', variable: 'REDIS_HOST'),
                         string(credentialsId: 'REDIS_CUSTOM_PORT', variable: 'REDIS_CUSTOM_PORT'),
-                        string(credentialsId: 'REDIS_PASSWORD', variable: 'REDIS_PASSWORD'),
                         string(credentialsId: 'REDIS_QUEUE_TYMB', variable: 'REDIS_QUEUE_TYMB'),
                         string(credentialsId: 'PUBLIC_TYMB_URL', variable: 'PUBLIC_TYMB_URL'),
                         string(credentialsId: 'PUBLIC_FRONTEND_URL', variable: 'PUBLIC_FRONTEND_URL'),
-                        string(credentialsId: 'AI_USAGE_INGEST_TOKEN', variable: 'AI_USAGE_INGEST_TOKEN'),
                         string(credentialsId: 'KEYCLOAK_AUTH_SERVER_URL', variable: 'KEYCLOAK_AUTH_SERVER_URL'),
                         string(credentialsId: 'PUBLIC_REALM', variable: 'PUBLIC_REALM'),
-                        string(credentialsId: 'PUBLIC_CLIENT_ID', variable: 'PUBLIC_CLIENT_ID'),
-                        string(credentialsId: 'KEYCLOAK_CREDENTIALS_SECRET', variable: 'KEYCLOAK_CREDENTIALS_SECRET')
+                        string(credentialsId: 'PUBLIC_CLIENT_ID', variable: 'PUBLIC_CLIENT_ID')
                     ]) {
                         withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials', usernameVariable: 'DOCKER_USERNAME', passwordVariable: 'DOCKER_PASSWORD')]) {
                             script {

@@ -28,7 +28,10 @@ spec:
         - name: RABBITMQ_DEFAULT_USER
           value: "admin"
         - name: RABBITMQ_DEFAULT_PASS
-          value: "admin123"
+          valueFrom:
+            secretKeyRef:
+              name: rabbitmq-credentials
+              key: RABBITMQ_DEFAULT_PASS
         - name: RABBITMQ_DEFAULT_VHOST
           value: "/"
         resources:

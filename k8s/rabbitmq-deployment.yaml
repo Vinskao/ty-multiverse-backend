@@ -5,17 +5,8 @@
 #
 # 從舊的 Deployment(emptyDir) 切換到 StatefulSet(PVC) 會有短暫停機，
 # 切換前請先確認所有 queue 皆為空。
-apiVersion: v1
-kind: Secret
-metadata:
-  name: rabbitmq-credentials
-  labels:
-    app: rabbitmq
-type: Opaque
-stringData:
-  RABBITMQ_DEFAULT_USER: "admin"
-  RABBITMQ_DEFAULT_PASS: "admin123"
----
+#
+# 帳號密碼在叢集的 Secret `rabbitmq-credentials`（RABBITMQ_DEFAULT_USER、RABBITMQ_DEFAULT_PASS），不寫在這裡。
 apiVersion: v1
 kind: ConfigMap
 metadata:

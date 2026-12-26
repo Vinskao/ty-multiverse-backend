@@ -51,9 +51,9 @@ spring:
       enabled: true
   data:
     redis:
-      host: '@REDIS_HOST@'
-      port: '@REDIS_CUSTOM_PORT@'
-      password: '@REDIS_PASSWORD@'
+      host: '${REDIS_HOST:localhost}'
+      port: '${REDIS_CUSTOM_PORT:6379}'
+      password: '${REDIS_PASSWORD:}'
       database: 0
       timeout: 5000ms  # 连接超时时间
       lettuce:
@@ -83,7 +83,7 @@ spring:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USERNAME:admin}
-    password: ${RABBITMQ_PASSWORD:admin123}
+    password: ${RABBITMQ_PASSWORD:}
     virtual-host: ${RABBITMQ_VIRTUAL_HOST:/}
     # 連接池配置
     cache:
@@ -125,13 +125,13 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-            issuer-uri: '@KEYCLOAK_AUTH_SERVER_URL@/realms/@PUBLIC_REALM@'
-            jwk-set-uri: '@KEYCLOAK_AUTH_SERVER_URL@/realms/@PUBLIC_REALM@/protocol/openid-connect/certs'
+            issuer-uri: '${KEYCLOAK_AUTH_SERVER_URL:}/realms/${PUBLIC_REALM:}'
+            jwk-set-uri: '${KEYCLOAK_AUTH_SERVER_URL:}/realms/${PUBLIC_REALM:}/protocol/openid-connect/certs'
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: '@SPRING_DATASOURCE_URL@'
-    username: '@SPRING_DATASOURCE_USERNAME@'
-    password: '@SPRING_DATASOURCE_PASSWORD@'
+    url: '${SPRING_DATASOURCE_URL:}'
+    username: '${SPRING_DATASOURCE_USERNAME:}'
+    password: '${SPRING_DATASOURCE_PASSWORD:}'
     hikari:
       # 連線池大小配置
       # 注意：舊註解寫「配合 Aiven Cloud 的 max_connections=20」已經不成立，DB 早就搬到
@@ -170,9 +170,9 @@ spring:
   people-datasource:
     enabled: false  # 禁用此數據源
     driver-class-name: org.postgresql.Driver
-    url: '@PEOPLE_DATASOURCE_URL@'
-    username: '@PEOPLE_DATASOURCE_USERNAME@'
-    password: '@PEOPLE_DATASOURCE_PASSWORD@'
+    url: '${SPRING_PEOPLE_DATASOURCE_URL:}'
+    username: '${SPRING_PEOPLE_DATASOURCE_USERNAME:}'
+    password: '${SPRING_PEOPLE_DATASOURCE_PASSWORD:}'
     hikari:
       # 連線池大小配置（已禁用）
       minimum-idle: 1
@@ -241,7 +241,7 @@ app:
     timeout: 1800  # Session 超時時間（秒），與 spring.session.timeout 保持一致
   # 後端URL配置
   url:
-    address: '@PUBLIC_TYMB_URL@'
+    address: '${PUBLIC_TYMB_URL:}'
   # 文件上傳配置
   file:
     upload:
@@ -297,8 +297,8 @@ app:
       enabled: false
 
 url:
-  address: '@PUBLIC_TYMB_URL@'
-  frontend: '@PUBLIC_FRONTEND_URL@'
+  address: '${PUBLIC_TYMB_URL:}'
+  frontend: '${PUBLIC_FRONTEND_URL:}'
 
 
 logging:
@@ -379,13 +379,13 @@ management:
 
 
 keycloak:
-  auth-server-url: '@KEYCLOAK_AUTH_SERVER_URL@'
-  realm: '@PUBLIC_REALM@'
-  clientId: '@PUBLIC_CLIENT_ID@'
+  auth-server-url: '${KEYCLOAK_AUTH_SERVER_URL:}'
+  realm: '${PUBLIC_REALM:}'
+  clientId: '${PUBLIC_CLIENT_ID:}'
   public-client: false
   cors: true
   credentials:
-    secret: '@KEYCLOAK_CREDENTIALS_SECRET@'
+    secret: '${KEYCLOAK_CREDENTIALS_SECRET:}'
   bearer-only: true
   security-constraints:
     - authRoles: default-roles-peoplesystem

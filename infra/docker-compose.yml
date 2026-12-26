@@ -7,7 +7,7 @@ services:
       - "15672:15672"
     environment:
       RABBITMQ_DEFAULT_USER: "admin"
-      RABBITMQ_DEFAULT_PASS: "admin123"
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_LOCAL_PASSWORD:?set RABBITMQ_LOCAL_PASSWORD in infra/.env}"
       RABBITMQ_DEFAULT_VHOST: "/"
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
@@ -29,7 +29,7 @@ services:
       RABBITMQ_HOST: "rabbitmq"
       RABBITMQ_PORT: "5672"
       RABBITMQ_USERNAME: "admin"
-      RABBITMQ_PASSWORD: "admin123"
+      RABBITMQ_PASSWORD: "${RABBITMQ_LOCAL_PASSWORD:?set RABBITMQ_LOCAL_PASSWORD in infra/.env}"
       RABBITMQ_VIRTUAL_HOST: "/"
       # 本地環境配置
       SPRING_RABBITMQ_ENABLED: "true"

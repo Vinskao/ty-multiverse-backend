@@ -48,7 +48,7 @@ kubectl get services -n rabbitmq-system
 echo -e "${GREEN}🌐 RabbitMQ 管理界面:${NC}"
 echo -e "   URL: http://localhost:15672"
 echo -e "   用戶名: admin"
-echo -e "   密碼: admin123"
+echo -e "   密碼: 見叢集 Secret rabbitmq-credentials"
 echo -e ""
 echo -e "${YELLOW}🔗 端口轉發命令:${NC}"
 echo -e "   kubectl port-forward service/rabbitmq-service 15672:15672 -n rabbitmq-system"

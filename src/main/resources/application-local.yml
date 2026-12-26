@@ -15,7 +15,7 @@ spring:
     host: localhost
     port: 5672
     username: admin
-    password: admin123
+    password: ${RABBITMQ_LOCAL_PASSWORD:}
     virtual-host: /
     # 連接池配置
     listener:
